@@ -72,6 +72,13 @@ header{padding-top:env(safe-area-inset-top);position:sticky;top:0;z-index:30;bac
 button.st{cursor:pointer;transition:transform .2s var(--ease)}
 button.st:active{transform:scale(.97)}
 .st.red .n{color:var(--red)} .st.amb .n{color:var(--amber)} .st.grn .n{color:var(--green)}
+.st.prev{grid-column:1/-1}
+.st.prev .n{color:var(--amber)}
+.st.prev .pvl{margin:8px 0 6px;border-top:1px solid var(--line)}
+.st.prev .pvr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.st.prev .pvr b{display:block;font-size:14px;font-weight:600}
+.st.prev .pvr span{display:block;font-size:12px;color:var(--mut);margin-top:1px}
+.st.prev .pvv{font-family:var(--num);font-size:16px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:720px){.stats{grid-template-columns:1fr 1fr}.st .n{font-size:26px}}
 
 .aviso{display:flex;align-items:center;gap:10px;background:var(--amber-s);border:1px solid #F1D8B3;color:#7A4B0C;border-radius:12px;padding:9px 12px;font-size:13.5px;margin-bottom:10px}
@@ -602,7 +609,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <div id="toast" role="status"></div>
 
 <script>
-const APP_VER = 48;
+const APP_VER = 49;
 const SEED = ``; /* v40: a lista inicial (Renavam, CPF, placas e multas) saiu do código — tudo já está na nuvem */
 
 const KEY = 'guimas_multas_v1';
@@ -1899,6 +1906,73 @@ function dCardHTML(v){
   </article>`;
 }
 function dRefresh(v){ const el = $(`#dList .car[data-id="${v.id}"]`); if(el) el.outerHTML = dCardHTML(v); dAnim = null; }
+/* v49 (Hudson 29/11): PREVISÃO do que a frota vai precisar desembolsar para tirar os documentos do ano escolhido.
+   Valor REAL quando o débito já foi lançado; ESTIMADO enquanto não foi (IPVA pela FIPE do Gestão, GRT pelo último valor
+   conhecido, vistoria/reteste do GNV pelo último valor pago na frota). Carro com CRLV do ano já está quitado e não entra. */
+function _ultimoPago(tipo){
+  const ls = [];
+  S.veiculos.forEach(v => (v.debitos || []).forEach(d => { if(d.tipo === tipo && d.pagoEm && d.valor) ls.push(d); }));
+  ls.sort((a, b) => String(b.pagoEm).localeCompare(String(a.pagoEm)));
+  return ls.length ? ls[0].valor : null;
+}
+function previsaoAno(Y){
+  const L = {ipva:{n:0,est:0,sem:0,v:0}, grt:{n:0,est:0,sem:0,v:0}, vistoria:{n:0,est:0,sem:0,v:0}, reteste:{n:0,est:0,sem:0,v:0}, outro:{n:0,est:0,sem:0,v:0}, atras:{n:0,est:0,sem:0,v:0}, multas:{n:0,est:0,sem:0,v:0}};
+  const refVist = _ultimoPago('vistoria'), refRet = _ultimoPago('reteste'), CY = new Date().getFullYear();
+  const soma = (k, val, est) => { const o = L[k]; o.n++; if(val == null){ o.sem++; return; } o.v += val; if(est) o.est++; };
+  S.veiculos.forEach(v => {
+    const g = gCarro(v);
+    if(g){
+      const ex = parseInt(g.exercicioCRLV, 10) || 0;
+      const item = (tp, ano, estF) => {
+        const ls = (v.debitos || []).filter(d => d.tipo === tp && +d.ano === ano);
+        if(ls.length){ const ab = ls.filter(d => !d.pagoEm); if(!ab.length) return null; return {val: ab.some(d => d.valor == null) ? null : ab.reduce((a, d) => a + (d.valor || 0), 0), est: false}; }
+        return {val: estF(), est: true};
+      };
+      if(ex < Y){
+        [['ipva', () => ipvaEstimado(v, g, Y).valor], ['grt', () => valorGRT(Y)]].forEach(([tp, f]) => { const r = item(tp, Y, f); if(r) soma(tp, r.val, r.est); });
+        // anos anteriores ainda sem documento (ex.: falta o de 2026 e a previsão é de 2027)
+        let at = 0, atEst = false, atSem = false;
+        for(let a = Math.max(ex + 1, CY - 5); a < Y; a++){
+          if(a > CY) continue;
+          [['ipva', () => ipvaEstimado(v, g, a).valor], ['grt', () => valorGRT(a)]].forEach(([tp, f]) => { const r = item(tp, a, f); if(r){ if(r.val == null) atSem = true; else at += r.val; if(r.est) atEst = true; } });
+        }
+        if(at || atSem) soma('atras', atSem && !at ? null : at, atEst);
+      }
+      if(ehGNV(g)){
+        const gx = parseInt(g.gnvExercicio, 10) || 0;
+        if(gx < Y){ const r = item('vistoria', Y, () => refVist); if(r) soma('vistoria', r.val, r.est); }
+        if(g.gnvRequalif && +String(g.gnvRequalif).slice(0, 4) <= Y){ const r = item('reteste', Y, () => refRet); if(r) soma('reteste', r.val, r.est); }
+      }
+      (v.debitos || []).filter(d => d.tipo === 'outro' && +d.ano === Y && !d.pagoEm).forEach(d => soma('outro', d.valor == null ? null : d.valor, false));
+    }
+    v.multas.forEach(m => soma('multas', m.valor == null ? null : m.valor, false));
+  });
+  const total = Object.values(L).reduce((a, o) => a + o.v, 0);
+  return {L, total, refVist, refRet};
+}
+function previsaoHTML(){
+  if(!GEST.idx) return '';
+  const Y = anoRef, P = previsaoAno(Y), L = P.L;
+  const det = (o, unid) => {
+    const p = [`${o.n} ${o.n === 1 ? unid[0] : unid[1]}`];
+    if(o.est && o.est === o.n - o.sem) p.push('estimado'); else if(o.est) p.push(`${o.est} estimado${o.est > 1 ? 's' : ''}`);
+    if(o.sem) p.push(`${o.sem} sem valor`);
+    return p.join(' · ');
+  };
+  const linhas = [
+    ['IPVA', L.ipva, ['carro','carros']],
+    [`GRT${GRT_VALOR[Y] ? '' : ' (valor de ' + Math.max(...Object.keys(GRT_VALOR).map(Number).filter(a => a <= Y)) + ')'}`, L.grt, ['carro','carros']],
+    ['Vistoria GNV', L.vistoria, ['carro','carros']],
+    ['Reteste GNV', L.reteste, ['cilindro','cilindros']],
+    ['Outros débitos', L.outro, ['débito','débitos']],
+    [`Atrasados de antes de ${Y}`, L.atras, ['carro','carros']],
+    ['Multas em aberto', L.multas, ['multa','multas']]
+  ].filter(x => x[1].n);
+  if(!linhas.length) return `<div class="st prev"><div class="k">Previsão para os documentos de ${Y}</div><div class="n">${money(0)}</div><div class="d">nada a pagar</div></div>`;
+  return `<div class="st prev"><div class="k">Previsão para os documentos de ${Y}</div><div class="n">${money(P.total)}</div>
+    <div class="pvl">${linhas.map(([nm, o, u]) => `<div class="pvr"><div><b>${esc(nm)}</b><span>${det(o, u)}</span></div><div class="pvv">${money(o.v)}</div></div>`).join('')}</div>
+    <div class="d">Estimado até você lançar o valor real — aí entra o valor certo sozinho.</div></div>`;
+}
 function renderDebStats(){
   let aberto = 0, nAberto = 0, pend = 0, pagoAno = 0;
   const Y = String(anoRef);
@@ -1910,7 +1984,7 @@ function renderDebStats(){
   const nG = GEST.idx ? Object.keys(GEST.idx).length : 0;
   let lic = 0, nLic = 0;
   S.veiculos.forEach(v => { const pd = paraDocumento(v); if(pd.pend){ lic += pd.total; nLic++; } });
-  $('#dStats').innerHTML = `
+  $('#dStats').innerHTML = previsaoHTML() + `
     <div class="st red"><div class="k">Para licenciar a frota</div><div class="n">${money(lic)}</div><div class="d">${nLic} ${nLic === 1 ? 'carro com CRLV atrasado' : 'carros com CRLV atrasado'} · débitos em aberto ${money(aberto)}</div></div>
     <button class="st amb" data-f="pend"><div class="k">Carros com pendência ${anoRef}</div><div class="n">${GEST.idx ? pend : '—'}</div><div class="d">de ${S.veiculos.length} carros</div></button>
     <div class="st grn"><div class="k">Pago em ${anoRef}</div><div class="n">${money(pagoAno)}</div><div class="d">débitos + multas baixadas</div></div>
