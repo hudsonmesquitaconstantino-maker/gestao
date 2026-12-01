@@ -1697,7 +1697,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=334; var APP_DATE='01/12/2026';
+var APP_VER=335; var APP_DATE='01/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -2050,6 +2050,7 @@ function normState(s){
  s=s||{};s.rev=s.rev||0;s.dev=s.dev||'';
  s.carros=s.carros||{};s.contratos=s.contratos||{};s.manutencoes=s.manutencoes||{};s.observacoes=s.observacoes||{};s.termos=s.termos||{};s.apagados=s.apagados||{};s.faturas=s.faturas||{};s.pendencias=s.pendencias||{};s.vistorias=s.vistorias||{};
  Object.keys(s.apagados).forEach(function(id){['manutencoes','contratos','observacoes','termos','faturas','pendencias','vistorias'].forEach(function(c){var x=s[c]&&s[c][id];if(x&&_tombVence(s.apagados,id,x))delete s[c][id]});if(id.indexOf('car_')===0)delete s.carros[id.slice(4)];});
+ try{_pnDupFix(s)}catch(e){}
  Object.keys(s.carros).forEach(function(k){
   var c=s.carros[k]||{};
   if(c.proprietario)c.proprietario=String(c.proprietario).replace(/\s*\((mãe|avó|empresa do amigo)\)/g,'');
@@ -2365,6 +2366,8 @@ function _painelConv(c,km,dt){var out={km:Number(km)||0,conv:false};if(!c||!c.tr
 function _kmU(u){if(!u||!u.km)return '';var k=Number(u.km);if(k>0)return fmtKm(k)+' km';
  var o=Number(u.kmPainelAntigo)||0;if(!o&&u.mid&&S.manutencoes&&S.manutencoes[u.mid])o=Number(S.manutencoes[u.mid].odometroPainelAntigo)||0;
  return o?fmtKm(o)+' km (antes da alteração de km)':'−'+fmtKm(-k)+' km'}
+/* km negativo = manutenção de antes da alteração de km: TEM km (não é "falta o km") */
+function _temKmM(m){var k=Number(m&&m.odometro)||0;return k>0||(k<0&&Number(m.odometroPainelAntigo)>0)}
 function _odoM(m){var k=Number(m&&m.odometro)||0;if(k>0)return fmtKm(k)+' km';var o=Number(m&&m.odometroPainelAntigo)||0;return (k<0&&o)?fmtKm(o)+' km (antes da alteração de km)':''}
 var PNL=null;
 function trocarPainel(pk){var c=S.carros[pk];if(!c)return;PNL={pk:pk,forcar:''};
@@ -2389,6 +2392,9 @@ function painelAplicar(){if(!PNL)return;var pk=PNL.pk,c=S.carros[pk],v=_pnLer(),
  if(!(v.a>0)||!(v.n>0)){el.innerHTML='<b style="color:#c0392b">Digite os dois km.</b>';return}
  if(v.a===v.n){el.innerHTML='<b style="color:#c0392b">Os dois km são iguais — não há o que mudar.</b>';return}
  if(v.d>hoje()){el.innerHTML='<b style="color:#c0392b">A data não pode ser no futuro.</b>';return}
+ /* já alterado: o "antes" de uma nova alteração tem que estar no km NOVO — senão é a mesma alteração repetida (desceria tudo em dobro) */
+ var _evs=c.trocasPainel||[],_ue=_evs[_evs.length-1];
+ if(_ue&&v.a>_ue.kmDepois+20000&&Math.abs(v.a-_ue.kmAntes)<20000){el.innerHTML='<b style="color:#c0392b">Esse carro já teve o km alterado em '+dataBR(_ue.data)+' ('+fmtKm(_ue.kmAntes)+' → '+fmtKm(_ue.kmDepois)+' km). Não precisa fazer de novo.</b> Se algum número ficou errado, toque em <b>Desfazer essa alteração de km</b> e faça outra vez.';return}
  /* proteção contra km digitado errado: o "antes" tem que bater com o último km do carro */
  var at=Number(c.kmUltima||c.kmAtual)||0;
  if(at&&Math.abs(v.a-at)>20000&&PNL.forcar!=='a'){PNL.forcar='a';el.innerHTML='<b style="color:#C77A16">O km ANTES ('+fmtKm(v.a)+') está longe do último km do carro ('+fmtKm(at)+').</b> Confira se não faltou ou sobrou um zero. Se estiver certo, toque em Salvar de novo.';return}
@@ -2424,20 +2430,31 @@ function _painelGrava(pk,c,v){
  try{recalcTrocasCarro(pk)}catch(e){}
  save();closeSheet(2);try{render()}catch(e){}
  toast('🔁 Km alterado e manutenção gravada · '+n+' manutenç'+(n===1?'ão':'ões')+' recalculada'+(n===1?'':'s'))}
+/* desfaz UM evento de alteração de km no estado st (S ou estado sendo normalizado) */
+function _pnReverte(st,pk,c,ev){var dif=ev.kmAntes-ev.kmDepois,now=Date.now();
+ Object.keys(ev.man||{}).forEach(function(id){var m=st.manutencoes&&st.manutencoes[id];if(m&&Number(m.odometro)===ev.man[id]-dif){m.odometro=ev.man[id];if(Number(m.odometroPainelAntigo)===ev.man[id])delete m.odometroPainelAntigo;m.editadoEm=now}});
+ var ut=c.ultTrocas||{};Object.keys(ev.ut||{}).forEach(function(k){var u=ut[k];if(u&&Number(u.km)===ev.ut[k]-dif){u.km=ev.ut[k];if(Number(u.kmPainelAntigo)===ev.ut[k])delete u.kmPainelAntigo}});
+ var lg=st.trocasLegado&&st.trocasLegado[pk];Object.keys(ev.leg||{}).forEach(function(k){var u=lg&&lg[k];if(u&&Number(u.km)===ev.leg[k]-dif)u.km=ev.leg[k]});
+ Object.keys(ev.ct||{}).forEach(function(id){var ct=st.contratos&&st.contratos[id];if(ct&&Number(ct.kmInicial)===ev.ct[id]-dif){ct.kmInicial=ev.ct[id];if(Number(ct.kmInicialPainelAntigo)===ev.ct[id])delete ct.kmInicialPainelAntigo;try{_touchContrato(ct)}catch(e){ct.editadoEm=now}}});
+ ['kmAtual','proxOleoKm','proxCorreiaKm'].forEach(function(k){if(ev.car&&ev.car[k]!==undefined&&Number(c[k])===Math.max(0,ev.car[k]-dif))c[k]=ev.car[k]});
+ if(ev.car&&ev.car.kmFix){st.kmFix=st.kmFix||{};st.kmFix[pk]=ev.car.kmFix}
+ if(ev.car&&ev.car.proximasTrocas){try{c.proximasTrocas=JSON.parse(ev.car.proximasTrocas)}catch(e){}}
+ if(ev.car&&Number(c.kmUltima)===ev.kmDepois&&c.kmUltimaData===ev.data){c.kmUltima=ev.car.kmUltima;c.kmUltimaData=ev.car.kmUltimaData}
+ c.trocasPainel=(c.trocasPainel||[]).filter(function(x){return x&&x.id!==ev.id});c.painelEpoca=now;
+ try{_touchCarro(c,['kmAtual','kmUltima','kmUltimaData','proxOleoKm','proxCorreiaKm','proximasTrocas'])}catch(e){}}
+/* v335: a MESMA alteração de km aplicada duas vezes (o "antes" da 2ª ainda era o km velho) descia tudo em dobro
+   e o histórico ficava negativo. Desfaz a repetida sozinho; a manutenção (R$) fica uma só. */
+function _pnDupFix(st){var n=0;Object.keys(st.carros||{}).forEach(function(pk){var c=st.carros[pk];if(!c||!c.trocasPainel||c.trocasPainel.length<2)return;
+ for(var g=0;g<5;g++){var evs=c.trocasPainel.slice().sort(function(a,b){return (Number(a.em)||0)-(Number(b.em)||0)}),dup=null,orig=null;
+  for(var i=1;i<evs.length&&!dup;i++){var a=evs[i-1],b=evs[i];if(b.kmAntes>a.kmDepois+20000&&Math.abs(b.kmAntes-a.kmAntes)<20000){dup=b;orig=a}}
+  if(!dup)break;
+  _pnReverte(st,pk,c,dup);n++;
+  if(dup.manId&&st.manutencoes&&st.manutencoes[dup.manId]){if(!orig.manId)orig.manId=dup.manId;else{st.apagados=st.apagados||{};st.apagados[dup.manId]=Date.now();delete st.manutencoes[dup.manId]}}}});
+ return n}
 function painelDesfazer(){if(!PNL)return;var pk=PNL.pk,c=S.carros[pk],evs=c.trocasPainel||[],ev=evs[evs.length-1];if(!ev)return;
  ask('Desfazer a alteração de km de '+dataBR(ev.data)+'?','Os km voltam a ser os de antes ('+fmtKm(ev.kmAntes)+' → '+fmtKm(ev.kmDepois)+' é desfeito) e a manutenção dessa alteração é apagada.','Desfazer',function(){
   if(ev.manId&&S.manutencoes[ev.manId]){S.apagados=S.apagados||{};S.apagados[ev.manId]=Date.now();delete S.manutencoes[ev.manId]}
-  var dif=ev.kmAntes-ev.kmDepois;
-  Object.keys(ev.man||{}).forEach(function(id){var m=S.manutencoes[id];if(m&&Number(m.odometro)===ev.man[id]-dif){m.odometro=ev.man[id];if(Number(m.odometroPainelAntigo)===ev.man[id])delete m.odometroPainelAntigo;m.editadoEm=Date.now()}});
-  var ut=c.ultTrocas||{};Object.keys(ev.ut||{}).forEach(function(k){var u=ut[k];if(u&&Number(u.km)===ev.ut[k]-dif){u.km=ev.ut[k];if(Number(u.kmPainelAntigo)===ev.ut[k])delete u.kmPainelAntigo}});
-  var lg=S.trocasLegado&&S.trocasLegado[pk];Object.keys(ev.leg||{}).forEach(function(k){var u=lg&&lg[k];if(u&&Number(u.km)===ev.leg[k]-dif)u.km=ev.leg[k]});
-  Object.keys(ev.ct||{}).forEach(function(id){var ct=S.contratos[id];if(ct&&Number(ct.kmInicial)===ev.ct[id]-dif){ct.kmInicial=ev.ct[id];if(Number(ct.kmInicialPainelAntigo)===ev.ct[id])delete ct.kmInicialPainelAntigo;_touchContrato(ct)}});
-  ['kmAtual','proxOleoKm','proxCorreiaKm'].forEach(function(k){if(ev.car&&ev.car[k]!==undefined&&Number(c[k])===Math.max(0,ev.car[k]-dif))c[k]=ev.car[k]});
-  if(ev.car&&ev.car.kmFix){S.kmFix=S.kmFix||{};S.kmFix[pk]=ev.car.kmFix}
-  if(ev.car&&ev.car.proximasTrocas){try{c.proximasTrocas=JSON.parse(ev.car.proximasTrocas)}catch(e){}}
-  if(ev.car&&Number(c.kmUltima)===ev.kmDepois&&c.kmUltimaData===ev.data){c.kmUltima=ev.car.kmUltima;c.kmUltimaData=ev.car.kmUltimaData}
-  c.trocasPainel=evs.slice(0,-1);c.painelEpoca=Date.now();
-  _touchCarro(c,['kmAtual','kmUltima','kmUltimaData','proxOleoKm','proxCorreiaKm','proximasTrocas']);
+  _pnReverte(S,pk,c,ev);
   try{recalcTrocasCarro(pk)}catch(e){}
   save();closeSheet(2);try{render()}catch(e){}toast('Alteração de km desfeita')})}
 function kmRapido(pk){
@@ -7533,7 +7550,7 @@ function gerarManut(){
   '<div class="v105savedHead"><span class="v105savedCheck">✓</span><div><strong>Manutenção salva</strong><small>'+esc(tituloCarro(carro))+' · '+esc(fmtPlaca(carro.placa))+'</small></div><b>R$ '+fmtBRL(m.total)+'</b></div>'+ 
   '<div class="v105previewLabel">Texto pronto para WhatsApp</div>'+ 
   '<div class="mono v105manutText" id="mTexto">'+esc(m.texto)+'</div>'+ 
-  '<div class="v105savedActions"><button class="btn ok" onclick="copiarManut(\''+m.id+'\')">📋 Copiar texto</button><button class="btn sec" onclick="mNovaAposSalvar()">＋ Nova manutenção</button></div></div>';
+  '<div class="v105savedActions"><button class="btn ok" onclick="copiarManut(\''+m.id+'\')">📋 Copiar texto</button><button class="btn sec" onclick="mNovaAposSalvar()">＋ Nova manutenção</button><button class="btn sec" style="grid-column:1/-1" onclick="ficha(\''+pk+'\')">🚗 Abrir ficha do carro</button></div></div>';
  toast('✅ Gravado no histórico do '+carro.nome);
  MP=[];MB=[];MFROTA='';MFROTA_PK='';
  setTimeout(function(){var e=document.getElementById('mSavedCard');if(e)try{e.scrollIntoView({behavior:'smooth',block:'center'})}catch(x){}},120);
@@ -7718,6 +7735,7 @@ function verManut(id){
   '<div class="v102actionbar"><button class="btn ok v102primary" onclick="verTermoManut(\''+id+'\')">📄 Relatório de manutenção (PDF)</button>'+
   '<button class="btn sec" onclick="editarManut(\''+id+'\')">✏️ Editar manutenção</button>'+
   '<button class="btn sec" onclick="copiarManut(\''+id+'\')">📋 Copiar para WhatsApp</button>'+
+  (S.carros[m.carro]?'<button class="btn sec" onclick="closeSheet(2);ficha(\''+m.carro+'\')">🚗 Abrir ficha do carro</button>':'')+
   '<button class="btn red" onclick="excluirManut(\''+id+'\')">🗑 Excluir manutenção</button>'+
   '<button class="btn sec" onclick="closeSheet(2)">Fechar</button></div>',2);
 }
@@ -13074,6 +13092,7 @@ function oleoRapidoSalvar(){
   '<div class="orPrev">'+esc(m.texto)+'</div>'+
   '<button class="btn ok" style="width:100%" onclick="copiarManut(\''+m.id+'\')">📋 Copiar texto</button>'+
   '<button class="btn sec" style="width:100%;margin-top:6px" onclick="closeSheet(2);verManut(\''+m.id+'\')">Abrir a manutenção</button>'+
+  '<button class="btn sec" style="width:100%;margin-top:6px" onclick="closeSheet(2);ficha(\''+ORP.pk+'\')">🚗 Abrir ficha do carro</button>'+
   '<button class="btn sec" style="width:100%;margin-top:6px" onclick="closeSheet(2)">Fechar</button>',2);
  toast('🛢 Troca de óleo gravada no histórico do '+nomePlaca(c));
  try{render()}catch(e){}
@@ -15990,7 +16009,7 @@ var MSIT_DIAS_LEG=30;
    mais nova com km, a antiga sem km não precisa de km — o carro já tem um km mais recente. */
 var _msitKmT=0,_msitKmM=null;
 function _msitUltKm(){var t=Date.now();if(_msitKmM&&t-_msitKmT<1500)return _msitKmM;var mp={};
- Object.keys(S&&S.manutencoes||{}).forEach(function(k){var m=S.manutencoes[k];if(!m||!(Number(m.odometro)>0))return;var d=String(m.dataFim||m.dataIni||'').slice(0,10);if(d>(mp[m.carro]||''))mp[m.carro]=d});
+ Object.keys(S&&S.manutencoes||{}).forEach(function(k){var m=S.manutencoes[k];if(!m||!(_temKmM(m)))return;var d=String(m.dataFim||m.dataIni||'').slice(0,10);if(d>(mp[m.carro]||''))mp[m.carro]=d});
  _msitKmT=t;_msitKmM=mp;return mp}
 function _msitDs(iso,ano){if(!/^\d{4}-\d{2}-\d{2}/.test(iso||''))return '';var d=new Date(String(iso).slice(0,10)+'T12:00:00');return ['dom','seg','ter','qua','qui','sex','sáb'][d.getDay()]+' '+iso.slice(8,10)+'/'+iso.slice(5,7)+(ano?'/'+iso.slice(2,4):'')}
 function manutSit(m){
@@ -15998,7 +16017,7 @@ function manutSit(m){
  /* gasto de carro fora da frota (avulso) não tem km para marcar */
  if(m.avulso||String(m.carro||'').charAt(0)==='~')return 'fechada';
  if(m.situacao!=='aberta'&&S&&S.carros&&!S.carros[m.carro])return 'fechada';
- var km=Number(m.odometro)>0;
+ var km=_temKmM(m);
  if(m.situacao==='aberta')return 'aberta';
  if(km||m.semKmOk)return 'fechada';
  if(m.situacao==='fechada')return 'semkm';
@@ -16017,7 +16036,7 @@ function _msitResumo(m){var t=[];(m.blocos||[]).forEach(function(b){(Array.isArr
  var s=t.slice(0,3).join(', ');return s.length>95?s.slice(0,93)+'…':s}
 function _msitCarro(m){return S.carros[m.carro]||{nome:(typeof _nomeAvulso==='function'?_nomeAvulso(m.carro):m.carro),placa:m.carro}}
 function _msitRow(m){
- var c=_msitCarro(m),s=manutSit(m),km=Number(m.odometro)>0,ini=String(m.dataIni||'').slice(0,10),n=_haDias(ini),np=(m.pecas||[]).length,nb=(m.blocos||[]).length,inf=[];
+ var c=_msitCarro(m),s=manutSit(m),km=_temKmM(m),ini=String(m.dataIni||'').slice(0,10),n=_haDias(ini),np=(m.pecas||[]).length,nb=(m.blocos||[]).length,inf=[];
  if(ini)inf.push('desde '+_msitDs(ini)+(n>0?' · '+_haTxt(n):''));
  if(np)inf.push(np+(np>1?' peças':' peça'));if(nb)inf.push(nb+(nb>1?' serviços':' serviço'));
  var tag=s==='aberta'?'<span class="msitTag ab">em aberto'+(km?'':' · sem km')+'</span>':'<span class="msitTag km">falta o km</span>';
@@ -16043,22 +16062,22 @@ function vManutAbertas(){_msitKmM=null;
 function abrirManutAbertas(){window._hSeg='abertas';go(3)}
 function _msitSalva(m,camp){_msitKmM=null;m.editadoEm=Date.now();save();try{render()}catch(e){}if(window._fichaPk===m.carro){try{ficha(m.carro)}catch(e){}}}
 function manutSetSit(id,s){var m=S.manutencoes[id];if(!m)return;m.situacao=s;if(s==='aberta')m.semKmOk=false;_msitSalva(m);
- toast(s==='aberta'?'🔧 Manutenção em aberto':(Number(m.odometro)>0?'✅ Manutenção fechada':'📏 Fechada, mas falta o km'));try{verManut(id)}catch(e){}}
+ toast(s==='aberta'?'🔧 Manutenção em aberto':(_temKmM(m)?'✅ Manutenção fechada':'📏 Fechada, mas falta o km'));try{verManut(id)}catch(e){}}
 function manutFechar(id){var m=S.manutencoes[id];if(!m)return;
- if(!(Number(m.odometro)>0)){toast('📏 Coloque o km para fechar');editarManut(id);
+ if(!(_temKmM(m))){toast('📏 Coloque o km para fechar');editarManut(id);
   setTimeout(function(){E3.sit='fechada';_msitE3Desenha();var o=document.getElementById('edOdo');if(o){try{o.scrollIntoView({block:'center'})}catch(e){}try{o.focus()}catch(e){}}},150);return}
  manutSetSit(id,'fechada')}
 function manutSemKm(id){var m=S.manutencoes[id];if(!m)return;
  ask('Fechar sem km?','A manutenção fica fechada sem km e sai das pendências. Se um dia tiver o km, é só editar e colocar.','Fechar sem km',function(){m.semKmOk=true;m.situacao='fechada';_msitSalva(m);toast('🗂 Fechada sem km');var sh=document.getElementById('ovSheet2');if(sh&&sh.classList.contains('open')){try{verManut(id)}catch(e){}}})}
 function _msitPanel(m){
- var s=manutSit(m),id=m.id,km=Number(m.odometro)>0,ini=String(m.dataIni||'').slice(0,10),n=_haDias(ini);
+ var s=manutSit(m),id=m.id,km=_temKmM(m),ini=String(m.dataIni||'').slice(0,10),n=_haDias(ini);
  if(s==='aberta')return '<div class="msitP ab"><div class="msitPt"><b>🔧 Em aberto</b><small>'+(ini?'desde '+esc(_msitDs(ini))+(n>0?' · '+_haTxt(n):''):'')+(km?'':' · sem km')+'</small></div>'+
   '<button class="btn ok" onclick="manutFechar(\''+id+'\')">'+(km?'✓ Fechar manutenção':'Colocar km e fechar')+'</button>'+(km?'':'<div class="msitPl"><span onclick="manutSemKm(\''+id+'\')">fechar sem km</span></div>')+'</div>';
  if(s==='semkm'||s==='antiga')return '<div class="msitP km"><div class="msitPt"><b>📏 Falta o km</b><small>Sem km a manutenção fica pendente.</small></div>'+
   '<button class="btn ok" onclick="manutFechar(\''+id+'\')">Colocar km</button>'+
   '<div class="msitPl"><span onclick="manutSemKm(\''+id+'\')">não precisa de km</span><span onclick="manutSetSit(\''+id+'\',\'aberta\')">ainda está em aberto</span></div></div>';
  if(_ehGarantia&&_ehGarantia(m))return '';
- return '<div class="msitP fe"><div class="msitPt"><b>✅ Fechada</b><small>'+(km?fmtKm(m.odometro)+' km':'sem km (antiga)')+'</small></div><div class="msitPl"><span onclick="manutSetSit(\''+id+'\',\'aberta\')">reabrir</span></div></div>'}
+ return '<div class="msitP fe"><div class="msitPt"><b>✅ Fechada</b><small>'+(km?_odoM(m):'sem km (antiga)')+'</small></div><div class="msitPl"><span onclick="manutSetSit(\''+id+'\',\'aberta\')">reabrir</span></div></div>'}
 /* toggle (lançar e editar) */
 function _msitTg(cur,fn,km){
  return '<div class="n3h">Situação</div><div class="msitTg"><button type="button" class="'+(cur==='aberta'?'on ab':'')+'" onclick="'+fn+'(\'aberta\')"><b>🔧 Em aberto</b><small>ainda vou mexer</small></button>'+
