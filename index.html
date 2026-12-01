@@ -1697,7 +1697,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=333; var APP_DATE='01/12/2026';
+var APP_VER=334; var APP_DATE='01/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -2364,23 +2364,24 @@ function _painelConv(c,km,dt){var out={km:Number(km)||0,conv:false};if(!c||!c.tr
   if(_pnVelho(out.km,dt,ev)){out.km-=(ev.kmAntes-ev.kmDepois);out.conv=true}});return out}
 function _kmU(u){if(!u||!u.km)return '';var k=Number(u.km);if(k>0)return fmtKm(k)+' km';
  var o=Number(u.kmPainelAntigo)||0;if(!o&&u.mid&&S.manutencoes&&S.manutencoes[u.mid])o=Number(S.manutencoes[u.mid].odometroPainelAntigo)||0;
- return o?fmtKm(o)+' km no painel antigo':'−'+fmtKm(-k)+' km'}
-function _odoM(m){var k=Number(m&&m.odometro)||0;if(k>0)return fmtKm(k)+' km';var o=Number(m&&m.odometroPainelAntigo)||0;return (k<0&&o)?fmtKm(o)+' km (painel antigo)':''}
+ return o?fmtKm(o)+' km (antes da alteração de km)':'−'+fmtKm(-k)+' km'}
+function _odoM(m){var k=Number(m&&m.odometro)||0;if(k>0)return fmtKm(k)+' km';var o=Number(m&&m.odometroPainelAntigo)||0;return (k<0&&o)?fmtKm(o)+' km (antes da alteração de km)':''}
 var PNL=null;
-function trocarPainel(pk){var c=S.carros[pk];if(!c)return;PNL={pk:pk};
+function trocarPainel(pk){var c=S.carros[pk];if(!c)return;PNL={pk:pk,forcar:''};
  var at=Number(c.kmUltima||c.kmAtual)||0,evs=c.trocasPainel||[],ult=evs[evs.length-1];
- openSheet('<div class="v102sheetHero"><div class="v102sheetIcon">🔁</div><div><div class="v102eyebrow">'+esc(fmtPlaca(c.placa||pk))+'</div><h3>Troca de painel (km)</h3><div class="sub">'+esc(tituloCarro(c))+' · último km: <b>'+fmtKm(at)+' km</b>'+(c.kmUltimaData?' em '+dataBR(c.kmUltimaData):'')+'</div></div></div>'+
-  '<div class="v102info">Tudo que foi registrado no painel antigo desce a diferença: manutenções, vela, cabos, pneus, próxima troca de óleo e correia. O que já está no painel novo não muda.</div>'+
-  '<label>Km do painel ANTIGO na troca</label><input id="pnA" inputmode="numeric" value="'+(at||'')+'" oninput="painelPrev()" style="font-size:20px;font-weight:700">'+
-  '<label>Km do painel NOVO</label><input id="pnN" inputmode="numeric" placeholder="Ex.: 70000" oninput="painelPrev()" style="font-size:20px;font-weight:700">'+
-  '<label>Data da troca do painel</label><input id="pnD" type="date" value="'+hoje()+'" max="'+hoje()+'" onchange="painelPrev()">'+
+ openSheet('<div class="v102sheetHero"><div class="v102sheetIcon">🔁</div><div><div class="v102eyebrow">'+esc(fmtPlaca(c.placa||pk))+'</div><h3>Alteração de km</h3><div class="sub">'+esc(tituloCarro(c))+' · último km: <b>'+fmtKm(at)+' km</b>'+(c.kmUltimaData?' em '+dataBR(c.kmUltimaData):'')+'</div></div></div>'+
+  '<div class="v102info">Só para quando o km do painel foi <b>alterado de verdade</b> (serviço pago). Para corrigir um km digitado errado, use <b>Atualizar km</b> — isso aqui não é para isso.<br>Grava a manutenção e faz a conta para baixo em tudo que foi antes: manutenções, vela, cabos, pneus, próxima troca de óleo e correia.</div>'+
+  '<label>Km ANTES da alteração</label><input id="pnA" inputmode="numeric" value="'+(at||'')+'" oninput="PNL.forcar=\'\';painelPrev()" style="font-size:20px;font-weight:700">'+
+  '<label>Km DEPOIS (o que o painel marca agora)</label><input id="pnN" inputmode="numeric" placeholder="Ex.: 70000" oninput="PNL.forcar=\'\';painelPrev()" style="font-size:20px;font-weight:700">'+
+  '<div class="grid2"><div><label>Data</label><input id="pnD" type="date" value="'+hoje()+'" max="'+hoje()+'" onchange="painelPrev()"></div><div><label>Valor (R$)</label><input id="pnV" inputmode="decimal" placeholder="0,00"></div></div>'+
+  '<div class="grid2"><div><label>Quem fez</label><input id="pnQ" placeholder="Ex.: eletricista"></div><div><label>Motorista</label><input id="pnM" value="'+esc(c.motorista?primNome(c.motorista):'Guimas Car')+'"></div></div>'+
   '<div id="pnPrev" class="sub" style="margin:8px 0"></div>'+
-  '<button class="btn" style="width:100%" onclick="painelAplicar()">✓ Aplicar troca de painel</button>'+
-  (ult?'<div class="v102info" style="margin-top:12px">Última troca de painel: <b>'+dataBR(ult.data)+'</b> · '+fmtKm(ult.kmAntes)+' → '+fmtKm(ult.kmDepois)+' km</div><button class="btn sec" style="width:100%" onclick="painelDesfazer()">Desfazer essa troca de painel</button>':'')+
+  '<button class="btn" style="width:100%" onclick="painelAplicar()">✓ Salvar alteração de km</button>'+
+  (ult?'<div class="v102info" style="margin-top:12px">Última alteração de km: <b>'+dataBR(ult.data)+'</b> · '+fmtKm(ult.kmAntes)+' → '+fmtKm(ult.kmDepois)+' km</div><button class="btn sec" style="width:100%" onclick="painelDesfazer()">Desfazer essa alteração de km</button>':'')+
   '<button class="btn sec" style="width:100%;margin-top:6px" onclick="closeSheet(2)">Cancelar</button>',2);
  setTimeout(function(){var e=document.getElementById('pnN');if(e)e.focus();painelPrev()},250)}
-function _pnLer(){var g=function(id){return parseInt(String((document.getElementById(id)||{}).value||'').replace(/\D/g,''),10)||0};
- return {a:g('pnA'),n:g('pnN'),d:(document.getElementById('pnD')||{}).value||hoje()}}
+function _pnLer(){var g=function(id){return parseInt(String((document.getElementById(id)||{}).value||'').replace(/\D/g,''),10)||0},t=function(id){return String((document.getElementById(id)||{}).value||'').trim()};
+ return {a:g('pnA'),n:g('pnN'),d:t('pnD')||hoje(),v:_r2(parseBRL(t('pnV'))),q:t('pnQ'),m:t('pnM')}}
 function painelPrev(){var el=document.getElementById('pnPrev');if(!el||!PNL)return;var v=_pnLer(),c=S.carros[PNL.pk];
  if(!(v.a>0)||!(v.n>0)||v.a===v.n){el.innerHTML='';return}var dif=v.a-v.n,u=(c.ultTrocas||{}),ex=['vela','oleo','cabos','freios','bateria'].filter(function(k){return u[k]&&u[k].km>0})[0];
  el.innerHTML='Tudo antes de '+dataBR(v.d)+' '+(dif>0?'desce':'sobe')+' <b>'+fmtKm(Math.abs(dif))+' km</b>.'+(ex?' Ex.: '+esc(ex==='oleo'?'óleo':ex)+' '+fmtKm(u[ex].km)+' → <b>'+(u[ex].km-dif>0?fmtKm(u[ex].km-dif):'−'+fmtKm(dif-u[ex].km))+' km</b>.':'')}
@@ -2388,6 +2389,14 @@ function painelAplicar(){if(!PNL)return;var pk=PNL.pk,c=S.carros[pk],v=_pnLer(),
  if(!(v.a>0)||!(v.n>0)){el.innerHTML='<b style="color:#c0392b">Digite os dois km.</b>';return}
  if(v.a===v.n){el.innerHTML='<b style="color:#c0392b">Os dois km são iguais — não há o que mudar.</b>';return}
  if(v.d>hoje()){el.innerHTML='<b style="color:#c0392b">A data não pode ser no futuro.</b>';return}
+ /* proteção contra km digitado errado: o "antes" tem que bater com o último km do carro */
+ var at=Number(c.kmUltima||c.kmAtual)||0;
+ if(at&&Math.abs(v.a-at)>20000&&PNL.forcar!=='a'){PNL.forcar='a';el.innerHTML='<b style="color:#C77A16">O km ANTES ('+fmtKm(v.a)+') está longe do último km do carro ('+fmtKm(at)+').</b> Confira se não faltou ou sobrou um zero. Se estiver certo, toque em Salvar de novo.';return}
+ if(v.n>v.a&&PNL.forcar!=='n'&&PNL.forcar!=='a2'){PNL.forcar=PNL.forcar==='a'?'a2':'n';el.innerHTML='<b style="color:#C77A16">O km DEPOIS é MAIOR que o de antes.</b> Alteração de km normalmente baixa o número. Se estiver certo, toque em Salvar de novo.';return}
+ if(!v.m)v.m='Guimas Car';
+ var dif0=v.a-v.n;
+ ask('Alterar o km do '+(fmtPlaca(c.placa||pk))+'?','De '+fmtKm(v.a)+' para '+fmtKm(v.n)+' km em '+dataBR(v.d)+'. Tudo antes dessa data '+(dif0>0?'desce':'sobe')+' '+fmtKm(Math.abs(dif0))+' km'+(v.v?' e entra a manutenção de R$ '+fmtBRL(v.v):' e entra a manutenção')+'. Dá para desfazer depois.','Alterar',function(){_painelGrava(pk,c,v)})}
+function _painelGrava(pk,c,v){
  var ev={id:'pn'+Date.now(),data:v.d,kmAntes:v.a,kmDepois:v.n,em:Date.now(),man:{},ut:{},leg:{},ct:{},car:{}},dif=v.a-v.n,n=0;
  Object.keys(S.manutencoes||{}).forEach(function(id){var m=S.manutencoes[id];if(!m||m.carro!==pk)return;
   if(_pnVelho(m.odometro,_dtManut(m),ev)){ev.man[id]=m.odometro;if(!m.odometroPainelAntigo)m.odometroPainelAntigo=m.odometro;m.odometro=m.odometro-dif;m.editadoEm=Date.now();n++}});
@@ -2405,13 +2414,19 @@ function painelAplicar(){if(!PNL)return;var pk=PNL.pk,c=S.carros[pk],v=_pnLer(),
  var _kf=S.kmFix&&Number(S.kmFix[pk])||0;if(_kf>0&&Math.abs(_kf-v.a)<Math.abs(_kf-v.n)){ev.car.kmFix=_kf;if(_kf-dif>0)S.kmFix[pk]=_kf-dif;else delete S.kmFix[pk]}
  ev.car.kmUltima=Number(c.kmUltima)||0;ev.car.kmUltimaData=c.kmUltimaData||'';
  if(!c.kmUltimaData||c.kmUltimaData<=v.d){c.kmUltima=v.n;c.kmUltimaData=v.d}else if(_pnVelho(c.kmUltima,'',ev))c.kmUltima=c.kmUltima-dif;
+ /* a alteração de km é uma manutenção (serviço pago): entra no histórico já no km novo */
+ var _cv=contratoVendaVigenteDoCarro(pk),mn=normManut({id:idNovo('mn'),carro:pk,motorista:v.m,dataIni:v.d,dataFim:v.d,dataPecasPadrao:'',odometro:v.n,
+  frotaFechamento:_cv?(c.meuCarro?'hudson':'fabio'):'',pecas:[],blocos:[{titulo:'Alteração de km',nome:v.q,valor:v.v,servicos:['Alteração de km do painel: de '+fmtKm(v.a)+' km para '+fmtKm(v.n)+' km'],dataIni:v.d,dataFim:v.d,pendenteFinanceiro:false}],
+  totalPecas:0,totalMO:v.v,total:v.v,criadoEm:Date.now()});
+ mn.alteracaoKm=ev.id;mn.texto=buildManutTexto(mn,c);S.manutencoes[mn.id]=mn;ev.manId=mn.id;
  c.trocasPainel=(c.trocasPainel||[]).concat([ev]);c.painelEpoca=Date.now();
  _touchCarro(c,['kmAtual','kmUltima','kmUltimaData','proxOleoKm','proxCorreiaKm','proximasTrocas']);
  try{recalcTrocasCarro(pk)}catch(e){}
  save();closeSheet(2);try{render()}catch(e){}
- toast('🔁 Painel trocado: '+n+' manutenç'+(n===1?'ão':'ões')+' recalculada'+(n===1?'':'s'))}
+ toast('🔁 Km alterado e manutenção gravada · '+n+' manutenç'+(n===1?'ão':'ões')+' recalculada'+(n===1?'':'s'))}
 function painelDesfazer(){if(!PNL)return;var pk=PNL.pk,c=S.carros[pk],evs=c.trocasPainel||[],ev=evs[evs.length-1];if(!ev)return;
- ask('Desfazer a troca de painel de '+dataBR(ev.data)+'?','Os km voltam a ser os do painel antigo ('+fmtKm(ev.kmAntes)+' → '+fmtKm(ev.kmDepois)+' é desfeito).','Desfazer',function(){
+ ask('Desfazer a alteração de km de '+dataBR(ev.data)+'?','Os km voltam a ser os de antes ('+fmtKm(ev.kmAntes)+' → '+fmtKm(ev.kmDepois)+' é desfeito) e a manutenção dessa alteração é apagada.','Desfazer',function(){
+  if(ev.manId&&S.manutencoes[ev.manId]){S.apagados=S.apagados||{};S.apagados[ev.manId]=Date.now();delete S.manutencoes[ev.manId]}
   var dif=ev.kmAntes-ev.kmDepois;
   Object.keys(ev.man||{}).forEach(function(id){var m=S.manutencoes[id];if(m&&Number(m.odometro)===ev.man[id]-dif){m.odometro=ev.man[id];if(Number(m.odometroPainelAntigo)===ev.man[id])delete m.odometroPainelAntigo;m.editadoEm=Date.now()}});
   var ut=c.ultTrocas||{};Object.keys(ev.ut||{}).forEach(function(k){var u=ut[k];if(u&&Number(u.km)===ev.ut[k]-dif){u.km=ev.ut[k];if(Number(u.kmPainelAntigo)===ev.ut[k])delete u.kmPainelAntigo}});
@@ -2424,7 +2439,7 @@ function painelDesfazer(){if(!PNL)return;var pk=PNL.pk,c=S.carros[pk],evs=c.troc
   c.trocasPainel=evs.slice(0,-1);c.painelEpoca=Date.now();
   _touchCarro(c,['kmAtual','kmUltima','kmUltimaData','proxOleoKm','proxCorreiaKm','proximasTrocas']);
   try{recalcTrocasCarro(pk)}catch(e){}
-  save();closeSheet(2);try{render()}catch(e){}toast('Troca de painel desfeita')})}
+  save();closeSheet(2);try{render()}catch(e){}toast('Alteração de km desfeita')})}
 function kmRapido(pk){
  var c=S&&S.carros[pk];if(!c)return;KMR={pk:pk,forcar:false};
  var at=Number(c.kmUltima||c.kmAtual)||0;
@@ -3883,7 +3898,7 @@ function _fichaTabHtml(pk,T){
   /* v297: lupa dentro do carro — achar uma peça/serviço só deste carro, da troca mais recente para trás */
   h+='<div class="g2busca fhBusca"><span aria-hidden="true">🔎</span><input id="fhQ" type="search" autocomplete="off" autocorrect="off" placeholder="Buscar peça ou serviço neste carro" oninput="fhBusca(\''+pk+'\',this.value)"></div><div id="fhRes"></div><div id="fhResto">';
   h+='<div class="g2sub" id="g2Pecas"><span>Peças trocadas</span><button class="g2link" onclick="editarTrocas(\''+pk+'\')">Corrigir</button></div><div class="card g2pecas" style="margin:0 0 8px">'+
-   ((c.trocasPainel&&c.trocasPainel.length)?(function(e){return '<div class="sub" style="margin:0 0 6px">🔁 Painel trocado em '+dataBR(e.data)+': '+fmtKm(e.kmAntes)+' → '+fmtKm(e.kmDepois)+' km. Os km abaixo já estão no painel novo.</div>'})(c.trocasPainel[c.trocasPainel.length-1]):'');
+   ((c.trocasPainel&&c.trocasPainel.length)?(function(e){return '<div class="sub" style="margin:0 0 6px">🔁 Km alterado em '+dataBR(e.data)+': '+fmtKm(e.kmAntes)+' → '+fmtKm(e.kmDepois)+' km. Os km abaixo já estão na conta nova.</div>'})(c.trocasPainel[c.trocasPainel.length-1]):'');
   COMPS.forEach(function(par){var u=(c.ultTrocas||{})[par[0]];
    var val=(u&&(u.km||u.data)?(_kmU(u)+(u.km&&u.data?' · ':'')+(u.data?dataBR(u.data)+_haCurto(u.data):'')):'—');
    var abre=(u&&u.mid&&S.manutencoes&&S.manutencoes[u.mid]);
@@ -3965,7 +3980,7 @@ function fichaMais(pk){
  var ct=c.contratoVigenteId?S.contratos[c.contratoVigenteId]:null;if(ct&&ct.tipo==='venda')ct=null;
  var X=function(fn){return 'closeSheet(2);'+fn};
  openSheet('<div class="g2sheetH">'+esc(tituloCarro(c))+' · '+esc(fmtPlaca(c.placa))+'</div>'+
-  '<div class="g2grp">'+_g2Opt('km','Atualizar km','Digitar o km do painel',X('kmRapido(\''+pk+'\')'))+_g2Opt('km','Troca de painel (km)','Painel novo com outro km: refaz o histórico',X('trocarPainel(\''+pk+'\')'))+_g2Opt('ofi',c.oficinaDesde?'Situação: na oficina':'Marcar como na oficina','Entrada, saída e dias parado',X('g2Oficina(\''+pk+'\')'))+((typeof n22Pode==='function'&&n22Pode(c))?_g2Opt('pessoa',g2EmpAtivo(c)?'Emprestado para '+esc(primNome(c.emprestimoPara)):'Emprestar para um motorista','Sem contrato · sai dos carros parados',X('n22Emprestimo(\''+pk+'\')')):'')+_g2Opt('nota','Nova observação','Lembrete deste carro',X('obsNova(\''+pk+'\')'))+_g2Opt('chave','Manutenção programada','Ajustar próxima troca de óleo e correia',X('editarProg(\''+pk+'\')'))+'</div>'+
+  '<div class="g2grp">'+_g2Opt('km','Atualizar km','Digitar o km do painel',X('kmRapido(\''+pk+'\')'))+_g2Opt('km','Alteração de km','Km do painel foi alterado (serviço): refaz a conta',X('trocarPainel(\''+pk+'\')'))+_g2Opt('ofi',c.oficinaDesde?'Situação: na oficina':'Marcar como na oficina','Entrada, saída e dias parado',X('g2Oficina(\''+pk+'\')'))+((typeof n22Pode==='function'&&n22Pode(c))?_g2Opt('pessoa',g2EmpAtivo(c)?'Emprestado para '+esc(primNome(c.emprestimoPara)):'Emprestar para um motorista','Sem contrato · sai dos carros parados',X('n22Emprestimo(\''+pk+'\')')):'')+_g2Opt('nota','Nova observação','Lembrete deste carro',X('obsNova(\''+pk+'\')'))+_g2Opt('chave','Manutenção programada','Ajustar próxima troca de óleo e correia',X('editarProg(\''+pk+'\')'))+'</div>'+
   '<div class="g2grp">'+_g2Opt('doc','Editar dados do carro','CRLV, motor, status',X('formCarro(\''+pk+'\')'))+_g2Opt('pessoa','Motorista','Trocar o nome do motorista',X('editarMotorista(\''+pk+'\')'))+_g2Opt('troca',(c.meuCarro?'Frota Hudson':'Frota Fábio')+' · trocar','De quem é o carro',X('alternarFrota(\''+pk+'\')'))+_g2Opt('din',c.fipeM?'FIPE vinculada':'Vincular FIPE','Valor de referência',X('fipeFluxo(\''+pk+'\')'))+'</div>'+
   '<div class="g2grp">'+(ct?_g2Opt('troca','Levar motorista para outro carro','O contrato vai junto',X('prepararTransferenciaContrato(\''+pk+'\')')):_g2Opt('doc','Criar contrato','Para este carro',X('novoContratoPara(\''+pk+'\')')))+_g2Opt('doc','Importar contrato pronto (Word)','Arquivo .docx',X('importarContratoWord(\''+pk+'\')'))+_g2Opt('tag','Registrar compra e venda','Reserva de domínio',X('formVenda(\''+pk+'\',\'\')'))+_g2Opt('doc','Vistoria de entrega ou devolução','Checklist, desenho da lataria e termo',X('abrirVistoria(\''+pk+'\')'))+_g2Opt('din','Termo de devolução','Acerto de contas',X('abrirTermo(\''+pk+'\')'))+'</div>'+
   (ct?'<div class="g2grp">'+_g2Opt('pare','Encerrar contrato','Pede confirmação',X('trocarMotorista(\''+pk+'\')'),true)+'</div>':''),2);
