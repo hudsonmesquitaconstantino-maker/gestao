@@ -1697,7 +1697,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=336; var APP_DATE='04/12/2026';
+var APP_VER=337; var APP_DATE='05/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -10567,7 +10567,7 @@ function cnh7Parse(texto){
  var raw=String(texto||'');
  var U=semAcento(raw).toUpperCase().replace(/\r/g,'');
  /* OCR troca letra por número dentro de blocos numéricos: O->0, I/L->1, S->5, B->8 */
- function digitos(s){return s.replace(/[OQD]/g,'0').replace(/[IL|]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/Z/g,'2')}
+ function digitos(s){return s.replace(/[OQD]/g,'0').replace(/[IL|\]\[!]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/Z/g,'2')}
  var linhas=U.split('\n').map(function(l){return l.replace(/\s+/g,' ').trim()}).filter(Boolean);
  /* as mesmas linhas COM acento, para o nome sair certo (JOÃO, não JOAO) */
  var linhasA=raw.toUpperCase().replace(/\r/g,'').split('\n').map(function(l){return l.replace(/\s+/g,' ').trim()}).filter(Boolean);
@@ -10584,15 +10584,20 @@ function cnh7Parse(texto){
  if(cpfOk.length){o.cpf=cpfOk[0];if(pCpf>=0&&cpfOk.length>1){var best=null,bd=1e9;cpfOk.forEach(function(v){var p=flat.replace(/[^0-9OQDILSBZ]/g,function(ch){return ch}).indexOf(v);var dd=Math.abs(p-pCpf);if(p>=0&&dd<bd){bd=dd;best=v}});if(best)o.cpf=best}}
  else if(cpfs.length){o.cpfDuvida=cpfs[0]} /* v302: CPF que não confere pelo dígito NUNCA entra (antes entrava o nº da assinatura digital do verso) */
 
- /* Nº de REGISTRO da CNH: 11 dígitos, diferente do CPF */
- var reReg=/(?:^|[^0-9])([0-9OQDILSBZ]{11})(?![0-9])/g,regs=[];
- while((m=reReg.exec(flat))){var r=digitos(m[1]);if(/^\d{11}$/.test(r)&&r!==o.cpf)regs.push(r)}
- var mLab=flat.match(/REGISTRO\D{0,25}([0-9OQDILSBZ]{11})/);
- var regLab=mLab?digitos(mLab[1]):'';
- var regOk=regs.filter(cnh7RegOk);
- if(regLab&&/^\d{11}$/.test(regLab)&&regLab!==o.cpf){o.cnh=regLab;if(!cnh7RegOk(regLab))o.avisos.push('Nº da CNH lido não confere (dígito) — confira')}
- else if(regOk.length)o.cnh=regOk[0];
- else if(regs.length){o.cnh=regs[0];o.avisos.push('Nº da CNH lido não confere (dígito) — confira')}
+ /* Nº de REGISTRO da CNH: 11 dígitos, diferente do CPF.
+    v337 (Hudson 05/12): o OCR leu o 1 final do registro como "]" e o app pôs no lugar o código de segurança
+    do verso. Agora: "]", "[" e "!" contam como 1; procura perto do rótulo "Nº REGISTRO" (o rótulo
+    vem antes de "9 CAT HAB" e o número vem na linha de baixo); o código do verso (número seguido de "UF+9 dígitos")
+    nunca é candidato; e o nº só entra se CONFERIR pelo dígito — senão fica vazio com aviso, como o CPF. */
+ var reReg=/(?:^|[^0-9])([0-9OQDILSBZ\]\[!]{11})(?![0-9])/g,regs=[];
+ function regVerso(ix){var dep=flat.slice(ix,ix+70),ant=flat.slice(Math.max(0,ix-90),ix);return /\b[A-Z]{2}\d{9}\b/.test(dep)||/TRANSITO|DIGITALMENTE/.test(ant)}
+ while((m=reReg.exec(flat))){var r=digitos(m[1]),ixr0=m.index+m[0].length-11;if(/^\d{11}$/.test(r)&&r!==o.cpf&&!regVerso(ixr0))regs.push({v:r,ix:ixr0})}
+ var pReg=flat.search(/REGISTRO/),regLab=null;
+ if(pReg>=0)regs.forEach(function(x){if(!regLab&&x.ix>pReg&&x.ix-pReg<160&&cnh7RegOk(x.v))regLab=x.v});
+ var regOk=regs.filter(function(x){return cnh7RegOk(x.v)});
+ if(regLab)o.cnh=regLab;
+ else if(regOk.length)o.cnh=regOk[0].v;
+ else if(regs.length)o.cnhDuvida=regs[0].v;
 
  /* DATAS: validade é sempre a maior; nascimento a menor */
  var reD=/([0-3OQDILZ][0-9OQDILSBZ])\s?[\/.\-]\s?([01OIL][0-9OQDILSBZ])\s?[\/.\-]\s?((?:19|20)[0-9OQDILSBZ]{2})/g,ds=[];
@@ -10732,12 +10737,14 @@ function cnh7Decide(o){
  if(o.cats&&o.cats.length){var w=cnh7Vota(o.cats,function(x){return x});
   if(w.best&&(w.n>=2||o._exato)&&w.difs===1){o.cat=w.best;o.catOk=true}else if(w.best&&w.n>=2&&w.n>w.total/2){o.cat=w.best;o.catOk=true}else{o.cat='';o.catOk=false}}
  if(o.cpf&&!cnh7CpfOk(o.cpf)){o.cpfDuvida=o.cpf;o.cpf=''}
+ if(o.cnh&&!cnh7RegOk(o.cnh)){o.cnhDuvida=o.cnh;o.cnh=''}   /* v337: nº da CNH que não confere pelo dígito nunca entra */
 }
 function cnh7Avisos(o){
  cnh7Decide(o);
  o.avisos=[];
  if(!o.cpf&&(o.cpfDuvida||o.nome||o.cnh))o.avisos.push('Não consegui ler o CPF com certeza — digite olhando a CNH');
  if(o.rgDuvida)o.avisos.push('Não consegui ler o RG com certeza — digite olhando a CNH');
+ if(!o.cnh&&(o.cnhDuvida||o.nome||o.cpf))o.avisos.push('Não consegui ler o nº da CNH com certeza — digite olhando a CNH (campo 5, Nº REGISTRO)');
  if(o.cpf&&!cnh7CpfOk(o.cpf))o.avisos.push('CPF lido não confere (dígito) — confira');
  if(o.cnh&&!cnh7RegOk(o.cnh))o.avisos.push('Nº da CNH lido não confere (dígito) — confira');
  if(o.nomeCortado)o.avisos.push('Nome lido da faixa de baixo da CNH, onde vem ABREVIADO — confira letra por letra');
@@ -10754,7 +10761,7 @@ function cnh7Junta(a,b){
   else if(b.nome&&a.nome){var tk=b.nome.split(' '),cmp=cnh7NomePelaMrz(a.nome,tk)||cnh7JuntaMrz(a.nome,tk);if(cmp)a.nome=cmp;else a.nomeConfira=true}
   a.mrz=true}
  ['nome','nasc','validade'].forEach(function(k){if(!a[k]&&b[k])a[k]=b[k]});
- a.rgs=(a.rgs||[]).concat(b.rgs||[]);a.cats=(a.cats||[]).concat(b.cats||[]);if(!a.cpfDuvida&&b.cpfDuvida)a.cpfDuvida=b.cpfDuvida;
+ a.rgs=(a.rgs||[]).concat(b.rgs||[]);a.cats=(a.cats||[]).concat(b.cats||[]);if(!a.cpfDuvida&&b.cpfDuvida)a.cpfDuvida=b.cpfDuvida;if(!a.cnhDuvida&&b.cnhDuvida)a.cnhDuvida=b.cnhDuvida;
  return cnh7Avisos(a);
 }
 
@@ -10794,23 +10801,79 @@ function _cnh7Inteira(wk,fonte,status){
   function tenta(k){
    if(k>=fila.length){
     var bg=melhorGiro();
-    if(!extra&&bg!==0&&pts(bg)>0&&pts(bg)<8){extra=true;fila.push([bg,1,1],[bg,1,1.35]);}
+    if(!extra&&bg!==0&&pts(bg)>0&&!cnh7Completo(por[bg])){extra=true;fila.push([bg,1,1],[bg,1,1.35]);}
     else return Promise.resolve();
    }
    var t=fila[k],g=t[0];
    if(k===1&&cnh7Completo(por[0]))return Promise.resolve();
    if(k===3&&pts(0)>=6)return Promise.resolve();          /* em pé funcionou: não gira */
-   if(k>=3&&k<6&&pts(melhorGiro())>=8)return Promise.resolve();
+   /* v337: girada já leu bem: se ainda falta conferir (RG precisa de 2 leituras iguais), vai direto para as ampliadas desse giro */
+   if(k>=3&&k<6&&pts(melhorGiro())>=8){if(cnh7Completo(por[melhorGiro()]))return Promise.resolve();return tenta(6)}
    if(k>=6&&cnh7Completo(por[g]))return Promise.resolve();
    if(status)status(g?'A foto parece de lado — tentando girar…':(t[1]?'Ampliando a CNH para ler melhor…':'Lendo a CNH…'));
-   return wk.recognize(cnh7Canvas(fonte,g,0,t[1],t[2])).then(function(r){
+   var cvU=cnh7Canvas(fonte,g,0,t[1],t[2]);
+   return wk.recognize(cvU).then(function(r){
     var tx=(r&&r.data&&r.data.text)||'',o=cnh7Parse(tx);
     var antes=pts(g);por[g]=cnh7Junta(por[g],o);if(cnh7Pontos(por[g])>antes||!txt[g])txt[g]=tx;
-    if(k===2&&cnh7Completo(por[0]))return;
-    return tenta(k+1);
+    /* v337: achou a faixa de baixo (I<BRA...) mas não conseguiu ler: relê SÓ a faixa, com letras de máquina */
+    return (por[g].mrz?Promise.resolve(null):cnh7MrzPasse(wk,cvU,r)).then(function(om){if(om)por[g]=cnh7Junta(por[g],om);
+     if(k===2&&cnh7Completo(por[0]))return;
+     return tenta(k+1)});
    });
   }
   return tenta(0).then(function(){var bg=pts(0)>=pts(melhorGiro())?0:melhorGiro();var melhor=por[bg]||{avisos:[]};melhor._giro=bg;melhor._texto=txt[bg]||'';return melhor});
+}
+/* v337: relê só as linhas da faixa de máquina (MRZ: "I<BRA" + nº da CNH + "<..."): recorta, e lê com o alfabeto
+   da faixa (0-9, A-Z e <). O português lia "/" no lugar de 1 e 7. Cada número da faixa tem dígito: só entra se conferir. */
+function cnh7MrzPasse(wk,cv,r){
+ try{var ls=((r&&r.data&&r.data.lines)||[]).filter(function(l){return (String(l.text||'').match(/</g)||[]).length>=3});
+  if(!ls.length)return Promise.resolve(null);
+  var x0=1e9,y0=1e9,x1=0,y1=0;ls.forEach(function(l){var b=l.bbox;x0=Math.min(x0,b.x0);y0=Math.min(y0,b.y0);x1=Math.max(x1,b.x1);y1=Math.max(y1,b.y1)});
+  var alt=y1-y0,pad=Math.max(12,alt*0.3);
+  /* a faixa tem 3 linhas: se achou menos, aumenta o recorte para cima e para baixo */
+  if(ls.length<3){var lh=alt/ls.length;y0-=lh*1.6;y1+=lh*1.6}
+  x0=Math.max(0,x0-pad*2);y0=Math.max(0,y0-pad);x1=Math.min(cv.width,x1+pad*2);y1=Math.min(cv.height,y1+pad);
+  var c=document.createElement('canvas');c.width=Math.round(x1-x0);c.height=Math.round(y1-y0);if(c.width<20||c.height<10)return Promise.resolve(null);
+  var cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.drawImage(cv,x0,y0,c.width,c.height,0,0,c.width,c.height);
+  var volta=function(){return wk.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'3'}).catch(function(){})};
+  return wk.setParameters({tessedit_char_whitelist:'0123456789<ABCDEFGHIJKLMNOPQRSTUVWXYZ',tessedit_pageseg_mode:'6'})
+   .then(function(){return wk.recognize(c)})
+   .then(function(r2){var t=(r2&&r2.data&&r2.data.text)||'',o=cnh7Parse(t);return volta().then(function(){return o.mrz?o:null})},function(){return volta().then(function(){return null})});
+ }catch(e){return Promise.resolve(null)}
+}
+/* v337: CNH digital em PDF (gov.br/Senatran) vem como FOTOS dentro do PDF (frente, verso e a faixa de baixo).
+   Ler cada foto em tamanho original é muito melhor que fotografar a página inteira (CNH pequena + QR code). */
+function cnh7ImgsPdf(pg){
+ return pg.getOperatorList().then(function(ops){
+  var ids=[];for(var i=0;i<ops.fnArray.length;i++){if(ops.fnArray[i]===pdfjsLib.OPS.paintImageXObject&&ids.indexOf(ops.argsArray[i][0])<0)ids.push(ops.argsArray[i][0])}
+  return Promise.all(ids.map(function(id){return new Promise(function(ok){var feito=false,fim=function(v){if(!feito){feito=true;ok(v)}};setTimeout(function(){fim(null)},4000);
+   try{(String(id).indexOf('g_')===0?pg.commonObjs:pg.objs).get(id,function(im){fim(im)})}catch(e){fim(null)}})}));
+ }).then(function(ims){
+  return ims.filter(function(im){return im&&im.width>=400&&im.height>=250&&Math.abs(im.width/im.height-1)>0.15}).map(function(im){
+   var w=im.width,h=im.height,cv=document.createElement('canvas');cv.width=w;cv.height=h;var x=cv.getContext('2d');
+   if(im.bitmap){x.drawImage(im.bitmap,0,0)}else if(im.data){var id=x.createImageData(w,h),d=im.data,o=id.data,a,b;
+    if(im.kind===3)o.set(d.subarray?d.subarray(0,w*h*4):d);
+    else if(im.kind===2){for(a=0,b=0;a<w*h;a++){o[b++]=d[a*3];o[b++]=d[a*3+1];o[b++]=d[a*3+2];o[b++]=255}}
+    else{var rb=(w+7)>>3;for(a=0;a<w*h;a++){var yy=(a/w)|0,xx=a%w,v=((d[yy*rb+(xx>>3)]>>(7-(xx&7)))&1)?255:0;o[a*4]=o[a*4+1]=o[a*4+2]=v;o[a*4+3]=255}}
+    x.putImageData(id,0,0)}else return null;
+   return cv}).filter(Boolean);
+ }).catch(function(){return []});
+}
+function cnh7OcrImgs(cvs,status){
+ return cnh7Script(CNH7_TESS).then(function(){return Tesseract.createWorker('por',1,CNH7_OPT)}).then(function(wk){
+  var res=null,txs=[];
+  function um(i){
+   if(i>=cvs.length)return Promise.resolve();
+   if(status)status('Lendo a CNH ('+(i+1)+' de '+cvs.length+')…');
+   var cv=cnh7Canvas(cvs[i],0,0,1,1.35);
+   return wk.recognize(cv).then(function(r){var tx=(r&&r.data&&r.data.text)||'',o=cnh7Parse(tx);txs.push(tx);res=cnh7Junta(res,o);
+    var p=(!o.mrz&&/<{3}/.test(tx))?cnh7MrzPasse(wk,cv,r):Promise.resolve(null);
+    return p.then(function(om){if(om)res=cnh7Junta(res,om);
+     /* a frente (tem CPF/RG): 2ª leitura com outro contraste — RG e categoria só valem com 2 leituras iguais */
+     if(o.cpf||o.rgs&&o.rgs.length)return wk.recognize(cnh7Canvas(cvs[i],0,0,1,1)).then(function(r3){var t3=(r3&&r3.data&&r3.data.text)||'';txs.push(t3);res=cnh7Junta(res,cnh7Parse(t3))})})
+   }).then(function(){return um(i+1)})}
+  return um(0).then(function(){try{wk.terminate()}catch(e){}if(res){res._giro=0;res._texto=txs.join('\n')}return res},function(e){try{wk.terminate()}catch(x){}throw e});
+ });
 }
 function cnh7Img(b64,mime){return new Promise(function(ok,no){var im=new Image();im.onload=function(){ok(im)};im.onerror=function(){no(new Error('imagem inválida'))};im.src='data:'+mime+';base64,'+b64})}
 /* PDF: texto direto; se for só imagem, renderiza a 1ª página e faz OCR */
@@ -10821,8 +10884,16 @@ function cnh7LerPdf(b64,status){
   if(cnh7Pontos(o)>=6&&!o._nomeMrz){o._texto=txt;return o}
   var doTexto=o;
   return garantirPdfjs().then(function(){return pdfjsLib.getDocument({data:b64ToU8(b64)}).promise}).then(function(pdf){return pdf.getPage(1)}).then(function(pg){
-   var vp=pg.getViewport({scale:2.5}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
-   return pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise.then(function(){return cnh7Ocr(cv,status)});
+   var pagina=function(){var vp=pg.getViewport({scale:2.5}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+    return pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise.then(function(){return cnh7Ocr(cv,status)})};
+   /* v337: primeiro as fotos de dentro do PDF; só se faltar algo lê a página inteira e junta */
+   return cnh7ImgsPdf(pg).then(function(cvs){
+    if(!cvs.length)return pagina();
+    return cnh7OcrImgs(cvs,status).then(function(oi){
+     if(oi&&cnh7Completo(oi))return oi;
+     return pagina().then(function(op){var j=cnh7Junta(oi,op);if(j){j._giro=0;j._texto=((oi&&oi._texto)||'')+'\n'+((op&&op._texto)||'')}return j},function(){return oi});
+    },function(){return pagina()});
+   });
   }).then(function(oc){
    /* junta: o que o texto do PDF trouxe (exato) + o nome impresso achado pelo OCR guiado pela MRZ */
    if(cnh7Pontos(doTexto)<6)return oc;
