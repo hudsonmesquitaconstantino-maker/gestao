@@ -1702,7 +1702,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=338; var APP_DATE='05/12/2026';
+var APP_VER=339; var APP_DATE='05/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -5587,7 +5587,10 @@ function verContratoHtml(id){
   '<ul class="cul">'+LI('<b>Banco:</b> '+esc(pix[0]||''))+LI('<b>Favorecido:</b> '+esc(pix[1]||''))+LI('<b>'+esc(pixTipoLabel(ct.pixTipo))+':</b> '+esc(pix[2]||''))+'</ul>'+
   P('3.3.','<b>Do Atraso:</b> O não pagamento no prazo estipulado acarretará a cobrança de multa diária de R$ '+fmtBRL(ct.multaDiaria)+' ('+esc(extenso(ct.multaDiaria))+') por dia de atraso, limitando-se ao domingo da semana corrente.')+
   '<p class="cp cind"><b>Parágrafo Único:</b> Caso o pagamento não seja regularizado até o domingo, o LOCATÁRIO obriga-se a devolver o veículo na segunda-feira subsequente, às 07:30h, sob pena de configuração de apropriação indébita e autorização para bloqueio imediato do veículo via rastreador.</p>'+
-  (ct.cl34?P('3.4.','<b>Do Pagamento Antecipado:</b> '+esc(ct.cl34.replace(/^3\.4\.?\s*/,'').replace(/^Do Pagamento Antecipado:\s*/i,'')).replace(/\n/g,'<br>'))+
+  (ct.cl34?(function(){var ls=ct.cl34.replace(/^3\.4\.?\s*/,'').replace(/^Do Pagamento Antecipado:\s*/i,'').split(/\n+/).map(function(l){return l.trim()}).filter(Boolean),
+    bul=ls.slice(1).filter(function(l){return /^[•▪\-]/.test(l)}),out=ls.slice(1).filter(function(l){return !/^[•▪\-]/.test(l)});
+    return P('3.4.','<b>Do Pagamento Antecipado:</b> '+esc(ls[0]||''))+(bul.length?'<ul class="cul">'+bul.map(function(l){return LI(esc(l.replace(/^[•▪\-]\s*/,'')))}).join('')+'</ul>':'')+
+     out.map(function(l){return '<p class="cp cind">'+esc(l)+'</p>'}).join('')})()+
    '<p class="cp cind"><b>Observação:</b> Em caso de rescisão antecipada por culpa do LOCATÁRIO, este valor não será reembolsado nem utilizado para abater dívidas, sendo retido a título de penalidade.</p>':'')+
   (typeof n25Html==='function'?n25Html(ct,P):'')+
   BAR('CLÁUSULA QUARTA – DA GARANTIA (CAUÇÃO)')+
@@ -8706,6 +8709,21 @@ function _ctLayout(x){var L=CT_LAY;
   return tb.replace(/<w:pPr>/g,'<w:pPr><w:keepNext/>').replace(/(<w:p)( [^>]*)?\/>$/,'$1$2><w:pPr><w:keepNext/></w:pPr></w:p>')});
  x=x.replace(/<w:p w14:paraId="779ECCD5"[^>]*\/><w:sectPr/,'<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p><w:sectPr');
  return x}
+/* v339 (Hudson 05/12): a 3.4 saía apertada (linhas coladas, sem recuo). Agora segue o mesmo padrão do resto do
+   contrato: parágrafo com o espaçamento da 3.1/3.2, cada parcela numa linha própria com recuo e marcador "▪"
+   (igual à lista do PIX), e a observação com o mesmo espaço. */
+var _CT_SP='<w:spacing w:before="80" w:after="50" w:line="300" w:lineRule="auto"/>',_CT_SPI='<w:spacing w:before="50" w:after="50" w:line="300" w:lineRule="auto"/><w:ind w:left="400"/>',_CT_OBS='<w:spacing w:before="50" w:after="14" w:line="252" w:lineRule="auto"/><w:ind w:left="400"/>';
+function _ct34Docx(cl){
+ var ls=String(cl||'').split(/\n+/).map(function(l){return l.trim()}).filter(Boolean);if(!ls.length)return '';
+ var b=TPL_BLK34.replace(/<w:spacing w:before="30" w:after="14" w:line="252" w:lineRule="auto"\/>/,_CT_SP)
+  .replace(/<w:spacing w:before="14" w:after="14" w:line="252" w:lineRule="auto"\/><w:ind w:left="400"\/>/,_CT_OBS);
+ var cut=b.indexOf('</w:p>')+6,p1=b.slice(0,cut).split('⟦CL34⟧').join(xesc(ls[0])),obs=b.slice(cut);
+ var RPR='<w:rPr><w:rFonts w:ascii="Calibri" w:eastAsia="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:color w:val="1A1A2E"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>';
+ var meio=ls.slice(1).map(function(l){var bul=/^[•▪\-]\s*/.test(l);
+  return '<w:p><w:pPr><w:keepLines/>'+_CT_SPI+'</w:pPr><w:r>'+RPR+'<w:t xml:space="preserve">'+(bul?'▪  ':'')+xesc(l.replace(/^[•▪\-]\s*/,''))+'</w:t></w:r></w:p>'}).join('');
+ /* as parcelas não se separam do começo da 3.4 */
+ if(meio)p1=p1.replace('<w:pPr>','<w:pPr><w:keepNext/>');
+ return p1+meio+obs}
 function montarDocx(ct,carro){
  try{
   var loc=LOCADORES[ct.locadorId]||{nome:ct.locadorNome,cpf:'',rg:''},lt=ct.locatario;
@@ -8714,7 +8732,7 @@ function montarDocx(ct,carro){
   var miolo34='';
   if(ct.cl34){
    var cl=ct.cl34.replace(/^3\.4\.?\s*/,'').replace(/^Do Pagamento Antecipado:\s*/i,'');
-   miolo34=TPL_BLK34.split('⟦CL34⟧').join(xesc(cl).replace(/\n/g,'</w:t><w:br/><w:t xml:space="preserve">'));
+   miolo34=_ct34Docx(cl);
   }
   x=x.split('⟦BLK34⟧').join(miolo34+(typeof n25Docx==='function'?n25Docx(ct):''));
   function R(tok,val){x=x.split(tok).join(xesc(val))}
@@ -14184,7 +14202,7 @@ function n25Txt(ct){var m=ct&&ct.mesAdiantado;if(!m||!(Number(m.valor)>0)||!m.in
 var N25_TIT='Do Primeiro Período Pago Adiantado:';
 function n25Html(ct,P){var t=n25Txt(ct);return t?P(n25Num(ct),'<b>'+N25_TIT+'</b> '+esc(t)):''}
 function n25Docx(ct){var t=n25Txt(ct);if(!t||typeof TPL_BLK34!=='string')return '';
- var i=TPL_BLK34.indexOf('</w:p>');if(i<0)return '';var b=TPL_BLK34.slice(0,i+6).replace(/\s*w14:paraId="[^"]*"/g,'').replace(/\s*w14:textId="[^"]*"/g,'');
+ var i=TPL_BLK34.indexOf('</w:p>');if(i<0)return '';var b=TPL_BLK34.slice(0,i+6).replace(/\s*w14:paraId="[^"]*"/g,'').replace(/\s*w14:textId="[^"]*"/g,'').replace(/<w:spacing w:before="30" w:after="14" w:line="252" w:lineRule="auto"\/>/,_CT_SP);
  return b.split('3.4. ').join(n25Num(ct)+' ').split('Do Pagamento Antecipado: ').join(N25_TIT+' ').split('⟦CL34⟧').join(xesc(t))}
 /* ---------- tela de criação do contrato ----------
    v276: preenche o VALOR ou os DIAS e o app calcula o outro pela diária do semanal (semanal ÷ 7, arredondado
