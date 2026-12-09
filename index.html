@@ -1705,7 +1705,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=340; var APP_DATE='05/12/2026';
+var APP_VER=341; var APP_DATE='05/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -2372,12 +2372,15 @@ function _pnVelho(km,dt,ev){km=Number(km)||0;if(!(km>0))return false;
 function _painelConv(c,km,dt){var out={km:Number(km)||0,conv:false};if(!c||!c.trocasPainel||!c.trocasPainel.length)return out;
  c.trocasPainel.slice().sort(function(a,b){return String(a.data).localeCompare(String(b.data))}).forEach(function(ev){
   if(_pnVelho(out.km,dt,ev)){out.km-=(ev.kmAntes-ev.kmDepois);out.conv=true}});return out}
-function _kmU(u){if(!u||!u.km)return '';var k=Number(u.km);if(k>0)return fmtKm(k)+' km';
- var o=Number(u.kmPainelAntigo)||0;if(!o&&u.mid&&S.manutencoes&&S.manutencoes[u.mid])o=Number(S.manutencoes[u.mid].odometroPainelAntigo)||0;
- return o?fmtKm(o)+' km (antes da alteração de km)':'−'+fmtKm(-k)+' km'}
+/* v341 (Hudson 09/12): troca feita antes do "zero" do km novo aparece NEGATIVA na conta nova (ex.: −50.608 km),
+   igual dentro da manutenção — o km antigo (307 mil) confundia. */
+function _kmNeg(k){k=Number(k)||0;return k<0?'−'+fmtKm(-k)+' km':fmtKm(k)+' km'}
+function _kmU(u){if(!u||!u.km)return '';return _kmNeg(u.km)}
 /* km negativo = manutenção de antes da alteração de km: TEM km (não é "falta o km") */
 function _temKmM(m){var k=Number(m&&m.odometro)||0;return k>0||(k<0&&Number(m.odometroPainelAntigo)>0)}
-function _odoM(m){var k=Number(m&&m.odometro)||0;if(k>0)return fmtKm(k)+' km';var o=Number(m&&m.odometroPainelAntigo)||0;return (k<0&&o)?fmtKm(o)+' km (antes da alteração de km)':''}
+function _odoM(m){var k=Number(m&&m.odometro)||0;return k?_kmNeg(k):''}
+/* campo de km digitado: aceita o sinal de menos (km de antes da alteração de km) */
+function _odoIn(v){v=String(v||'');var n=parseInt(v.replace(/\D/g,''),10)||0;return /^\s*[-−]/.test(v)?-n:n}
 var PNL=null;
 function trocarPainel(pk){var c=S.carros[pk];if(!c)return;PNL={pk:pk,forcar:''};
  var at=Number(c.kmUltima||c.kmAtual)||0,evs=c.trocasPainel||[],ult=evs[evs.length-1];
@@ -7635,7 +7638,7 @@ function editarManut(id){
   '<label>Motorista</label><input id="edMot" value="'+esc(m.motorista||'')+'">'+
   '<div class="grid2"><div><label>Data de início</label><input type="date" id="edIni" onchange="edDesenha()" value="'+esc(m.dataIni||'')+'"></div>'+
   '<div><label>Data final</label><input type="date" id="edFim" onchange="edDesenha()" value="'+esc(m.dataFim||'')+'"></div></div><div id="edDias" class="sub" style="margin:-2px 0 8px"></div>'+
-  '<label>Odômetro (km)</label><input id="edOdo" inputmode="numeric" value="'+esc(m.odometro>0?String(m.odometro):(m.odometroPainelAntigo?String(m.odometroPainelAntigo):''))+'">'+
+  '<label>Odômetro (km)</label><input id="edOdo" inputmode="numeric" value="'+esc(Number(m.odometro)?String(m.odometro):'')+'">'+
   (contratoVendaVigenteDoCarro(m.carro)?('<div class="v102info" style="margin-top:10px"><b>Fechamento desta manutenção</b><br>Este carro tem compra e venda. Escolha quem adiantou/pagará este lançamento ao fornecedor; isso não altera a frota física do carro.</div><label>Responsável financeiro</label><select id="edFrotaFechamento"><option value=""'+(!m.frotaFechamento?' selected':'')+'>Automático pela frota do carro ('+_rotuloFrotaFinanceira(_frotaPadraoCarro(m.carro))+') · legado</option><option value="fabio"'+(m.frotaFechamento==='fabio'?' selected':'')+'>Frota Fábio</option><option value="hudson"'+(m.frotaFechamento==='hudson'?' selected':'')+'>Frota Hudson</option></select>'):'')+'</div>'+
   '<div class="v102panel"><div class="v102panelHead"><span>🧩</span><div><b>Peças</b><small>Descrição, valor, fornecedor e competência financeira.</small></div></div>'+
   '<label>Data padrão das peças <span style="font-weight:400">(opcional)</span></label><input type="date" id="edPecasData" value="'+esc(m.dataPecasPadrao||'')+'"><div class="sub" style="margin:4px 0 10px">Peças sem data individual usam esta data; sem ela, continuam usando a data geral da manutenção.</div><div id="edPecas"></div>'+
@@ -7704,9 +7707,10 @@ function salvarEdicaoManut(){
  m.dataFim=document.getElementById('edFim').value||'';
  m.dataPecasPadrao=(document.getElementById('edPecasData')||{value:''}).value||'';
  var _eff=document.getElementById('edFrotaFechamento');if(_eff)m.frotaFechamento=(_eff.value==='hudson'||_eff.value==='fabio')?_eff.value:'';
- var odo=parseInt((document.getElementById('edOdo').value||'').replace(/\D/g,''),10)||0;
+ var odo=_odoIn(document.getElementById('edOdo').value);
  /* v333: km do painel antigo (carro com painel trocado) é convertido sozinho; o negativo guardado não é estragado */
- if(odo&&!(Number(m.odometro)<0&&Number(m.odometroPainelAntigo)===odo)&&odo!==Number(m.odometro)){var _pc=_painelConv(carro,odo,m.dataFim||m.dataIni);if(_pc.conv){m.odometroPainelAntigo=odo;m.odometro=_pc.km}else{m.odometro=odo;delete m.odometroPainelAntigo}}
+ if(odo<0){if(odo!==Number(m.odometro)){m.odometro=odo;delete m.odometroPainelAntigo}}
+ else if(odo&&!(Number(m.odometro)<0&&Number(m.odometroPainelAntigo)===odo)&&odo!==Number(m.odometro)){var _pc=_painelConv(carro,odo,m.dataFim||m.dataIni);if(_pc.conv){m.odometroPainelAntigo=odo;m.odometro=_pc.km}else{m.odometro=odo;delete m.odometroPainelAntigo}}
  m.pecas=pecas;m.blocos=blocos;m.totalPecas=tp;m.totalMO=tm;m.total=tp+tm;m.editadoEm=Date.now();
  m=normManut(m);
  if(carro){
@@ -9638,7 +9642,7 @@ function editarManut(id){
    '<div class="n3dupla"><label class="n3f"><span>Início</span><input type="date" id="edIni" onchange="e3Desenha()" value="'+esc(m.dataIni||'')+'"></label>'+
    '<label class="n3f"><span>Final</span><input type="date" id="edFim" onchange="e3Desenha()" value="'+esc(m.dataFim||'')+'"></label></div>'+
    '<div class="n3info" id="edDias"></div>'+
-   '<label class="n3f"><span>Odômetro</span><input id="edOdo" inputmode="numeric" autocomplete="off" oninput="e3UltDesenha();try{_msitE3Desenha()}catch(e){}" value="'+esc(m.odometro>0?String(m.odometro):(m.odometroPainelAntigo?String(m.odometroPainelAntigo):''))+'"></label>'+
+   '<label class="n3f"><span>Odômetro</span><input id="edOdo" inputmode="numeric" autocomplete="off" oninput="e3UltDesenha();try{_msitE3Desenha()}catch(e){}" value="'+esc(Number(m.odometro)?String(m.odometro):'')+'"></label>'+
    (cv?'<label class="n3f"><span>Fechamento financeiro <small>carro em compra e venda</small></span><select id="edFrotaFechamento"><option value=""'+(!m.frotaFechamento?' selected':'')+'>Automático ('+_rotuloFrotaFinanceira(_frotaPadraoCarro(m.carro))+')</option><option value="fabio"'+(m.frotaFechamento==='fabio'?' selected':'')+'>Frota Fábio</option><option value="hudson"'+(m.frotaFechamento==='hudson'?' selected':'')+'>Frota Hudson</option></select></label>':'')+
   '</div>'+
   '<div id="e3Sit"></div>'+
@@ -9984,7 +9988,7 @@ function n3UltDesenha(){
 function e3UltDesenha(){
  var b=document.getElementById('e3UltBox'),m=S.manutencoes[_edMid];if(!b)return;if(!m){b.innerHTML='';return}
  var g=function(id){return String((document.getElementById(id)||{}).value||'')};
- b.innerHTML=ultimasTrocasHtml(m.carro,EP,{blocos:EB,excl:m.id,data:g('edFim')||g('edIni'),odo:parseInt(g('edOdo').replace(/\D/g,''),10)||0});
+ b.innerHTML=ultimasTrocasHtml(m.carro,EP,{blocos:EB,excl:m.id,data:g('edFim')||g('edIni'),odo:_odoIn(g('edOdo'))});
 }
 
 /* v297 · LUPA NO HISTÓRICO DO CARRO (pedido do Hudson 03/11/2026): digita a peça ou o serviço e vê
