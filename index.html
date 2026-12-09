@@ -53,6 +53,9 @@ textarea{min-height:74px;resize:none;overflow:hidden}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .grid3{display:grid;grid-template-columns:1.1fr 2fr 1.2fr auto;gap:6px;align-items:center;margin-top:6px}
 .xbt{background:none;border:none;color:var(--red);font-size:18px;padding:4px 6px}
+.g2alt{color:var(--ac)!important;font-weight:600}
+.ptLinha{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-top:1px solid var(--bord);font-size:14px}
+.ptLinha span{color:var(--tx2)}
 .ncProw{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px}
 .ncPdia{display:block;font-size:12px;color:var(--tx2);margin-top:4px}
 .ncPdia::first-letter{text-transform:uppercase}
@@ -1702,7 +1705,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=339; var APP_DATE='05/12/2026';
+var APP_VER=340; var APP_DATE='05/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -2056,6 +2059,7 @@ function normState(s){
  s.carros=s.carros||{};s.contratos=s.contratos||{};s.manutencoes=s.manutencoes||{};s.observacoes=s.observacoes||{};s.termos=s.termos||{};s.apagados=s.apagados||{};s.faturas=s.faturas||{};s.pendencias=s.pendencias||{};s.vistorias=s.vistorias||{};
  Object.keys(s.apagados).forEach(function(id){['manutencoes','contratos','observacoes','termos','faturas','pendencias','vistorias'].forEach(function(c){var x=s[c]&&s[c][id];if(x&&_tombVence(s.apagados,id,x))delete s[c][id]});if(id.indexOf('car_')===0)delete s.carros[id.slice(4)];});
  try{_pnDupFix(s)}catch(e){}
+ try{_pnManFix(s)}catch(e){}
  Object.keys(s.carros).forEach(function(k){
   var c=s.carros[k]||{};
   if(c.proprietario)c.proprietario=String(c.proprietario).replace(/\s*\((mãe|avó|empresa do amigo)\)/g,'');
@@ -2456,6 +2460,24 @@ function _pnDupFix(st){var n=0;Object.keys(st.carros||{}).forEach(function(pk){v
   _pnReverte(st,pk,c,dup);n++;
   if(dup.manId&&st.manutencoes&&st.manutencoes[dup.manId]){if(!orig.manId)orig.manId=dup.manId;else{st.apagados=st.apagados||{};st.apagados[dup.manId]=Date.now();delete st.manutencoes[dup.manId]}}}});
  return n}
+/* v340 (Hudson 09/12): toda alteração de km TEM que aparecer no histórico como manutenção (dia, km antigo → novo,
+   valor). Alteração feita sem manutenção (versão "Troca de painel") ganha a sua agora, com id fixo (mnalt…) para
+   os aparelhos não criarem duas; o valor fica R$ 0,00 até você editar. Se você excluir, não volta. */
+function _pnManFix(st){st.apagados=st.apagados||{};st.manutencoes=st.manutencoes||{};
+ Object.keys(st.carros||{}).forEach(function(pk){var c=st.carros[pk];if(!c||!c.trocasPainel||!c.trocasPainel.length)return;
+  c.trocasPainel.forEach(function(ev){if(!ev||!ev.id)return;
+   var id=ev.manId||('mnalt'+ev.id);
+   if(st.manutencoes[id]){if(!st.manutencoes[id].alteracaoKm)st.manutencoes[id].alteracaoKm=ev.id;ev.manId=id;return}
+   if(st.apagados[id])return;
+   var t=Number(ev.em)||Date.now(),mot=c.motorista?String(c.motorista):'Guimas Car';
+   st.manutencoes[id]={id:id,carro:pk,motorista:mot,dataIni:ev.data,dataFim:ev.data,dataPecasPadrao:'',odometro:ev.kmDepois,frotaFechamento:'',pecas:[],
+    blocos:[{titulo:'Alteração de km',nome:'',valor:0,servicos:['Alteração de km do painel: de '+fmtKm(ev.kmAntes)+' km para '+fmtKm(ev.kmDepois)+' km'],dataIni:ev.data,dataFim:ev.data,pendenteFinanceiro:false}],
+    totalPecas:0,totalMO:0,total:0,criadoEm:t,editadoEm:t,alteracaoKm:ev.id,texto:''};
+   ev.manId=id})})}
+/* a manutenção é de uma alteração de km? devolve o evento (km antes/depois/data) */
+function _altEvManut(m){if(!m)return null;var c=S.carros[m.carro];if(!c||!c.trocasPainel)return null;
+ for(var i=0;i<c.trocasPainel.length;i++){var ev=c.trocasPainel[i];if(ev&&(ev.manId===m.id||(m.alteracaoKm&&ev.id===m.alteracaoKm)))return ev}return null}
+function _altKmLinha(m){var ev=_altEvManut(m);return ev?'🔁 Alteração de km: '+fmtKm(ev.kmAntes)+' → '+fmtKm(ev.kmDepois)+' km':''}
 function painelDesfazer(){if(!PNL)return;var pk=PNL.pk,c=S.carros[pk],evs=c.trocasPainel||[],ev=evs[evs.length-1];if(!ev)return;
  ask('Desfazer a alteração de km de '+dataBR(ev.data)+'?','Os km voltam a ser os de antes ('+fmtKm(ev.kmAntes)+' → '+fmtKm(ev.kmDepois)+' é desfeito) e a manutenção dessa alteração é apagada.','Desfazer',function(){
   if(ev.manId&&S.manutencoes[ev.manId]){S.apagados=S.apagados||{};S.apagados[ev.manId]=Date.now();delete S.manutencoes[ev.manId]}
@@ -3615,7 +3637,7 @@ h+='<div class="sect">Devolução do carro</div>';
  mans.forEach(function(m){
   h+='<div class="card tap" style="margin:0 0 6px" onclick="verManut(\''+m.id+'\')"><div class="row"><div class="grow">'+
    '<div class="tit" style="font-size:14px">'+esc(periodoTexto(m.dataIni,m.dataFim))+_diasChip(m.dataIni,m.dataFim)+_haChip(m)+'</div>'+
-   '<div class="sub">'+esc(primNome(m.motorista))+(_odoM(m)?' · '+_odoM(m):'')+'</div></div>'+
+   '<div class="sub">'+esc(primNome(m.motorista))+(_odoM(m)?' · '+_odoM(m):'')+'</div>'+(_altKmLinha(m)?'<div class="sub g2alt">'+esc(_altKmLinha(m))+'</div>':'')+'</div>'+
    _valManutHtml(m)+'</div></div>';
  });
  h+='</div></details>';
@@ -3899,7 +3921,7 @@ function fichaTab(t){
  try{if(window.growAll)growAll(b)}catch(e){}
 }
 function _g2ManRow(m){
- return '<div class="g2row g2rowM tap" onclick="verManut(\''+m.id+'\')"><div class="g2rowTx"><div class="g2t">'+esc(periodoTexto(m.dataIni,m.dataFim))+_diasChip(m.dataIni,m.dataFim)+_haChip(m)+'</div><div class="g2s">'+esc(primNome(m.motorista))+(_odoM(m)?' · '+_odoM(m):'')+'</div></div><div class="g2val">R$ '+fmtBRL(m.total)+'</div></div>';
+ return '<div class="g2row g2rowM tap" onclick="verManut(\''+m.id+'\')"><div class="g2rowTx"><div class="g2t">'+esc(periodoTexto(m.dataIni,m.dataFim))+_diasChip(m.dataIni,m.dataFim)+_haChip(m)+'</div><div class="g2s">'+esc(primNome(m.motorista))+(_odoM(m)?' · '+_odoM(m):'')+'</div>'+(_altKmLinha(m)?'<div class="g2s g2alt">'+esc(_altKmLinha(m))+'</div>':'')+'</div><div class="g2val">R$ '+fmtBRL(m.total)+'</div></div>';
 }
 function _fichaTabHtml(pk,T){
  var c=S.carros[pk];if(!c)return '';
@@ -7713,7 +7735,13 @@ function verManut(id){
  var m=S.manutencoes[id];if(!m)return;
  var c=S.carros[m.carro]||{nome:m.carro,placa:m.carro,motor:''};
  var h='<div class="v102sheetHero"><div class="v102sheetIcon">🔧</div><div><div class="v102eyebrow">HISTÓRICO</div><h3>'+esc(tituloCarro(c))+'</h3><div class="sub">'+esc(fmtPlaca(c.placa))+' · '+esc(periodoTexto(m.dataIni,m.dataFim))+_diasChip(m.dataIni,m.dataFim)+_haChip(m)+'</div></div></div>'+
-  '<div class="v102maintTop"><div>'+plateHtml(c.placa)+'</div><div class="grow"><small>Motorista</small><strong>'+(m.motorista?esc(m.motorista):'—')+'</strong><small>Odômetro</small><strong>'+(m.odometro?fmtKm(m.odometro)+' km':'—')+'</strong></div></div>';
+  '<div class="v102maintTop"><div>'+plateHtml(c.placa)+'</div><div class="grow"><small>Motorista</small><strong>'+(m.motorista?esc(m.motorista):'—')+'</strong><small>Odômetro</small><strong>'+(_odoM(m)||'—')+'</strong></div></div>';
+ var _aev=_altEvManut(m);
+ if(_aev){var _bv=0;(m.blocos||[]).forEach(function(b){if(/altera/i.test(b.titulo||''))_bv+=Number(b.valor)||0});
+  h+='<div class="v102panel"><div class="v102panelHead"><span>🔁</span><div><b>Alteração de km do painel</b><small>'+esc(dataBR(_aev.data))+' · '+esc(_n28Dsem(_aev.data))+'</small></div></div>'+
+   '<div class="ptLinha"><span>Km antigo (antes)</span><b>'+fmtKm(_aev.kmAntes)+' km</b></div>'+
+   '<div class="ptLinha"><span>Km novo (depois)</span><b>'+fmtKm(_aev.kmDepois)+' km</b></div>'+
+   '<div class="ptLinha"><span>Valor do serviço</span><b>'+(_bv?'R$ '+fmtBRL(_bv):'<span style="color:var(--warn)">não informado — toque em Editar</span>')+'</b></div></div>'}
  if(m.origem==='whatsapp')h+='<div class="v102info">Este lançamento veio do histórico importado do WhatsApp.</div>';
  if(m.frotaFechamento)h+='<div class="v102info"><b>Fechamento financeiro:</b> '+_rotuloFrotaFinanceira(m.frotaFechamento)+' · atribuição manual deste lançamento.</div>';
  if((m.pecas||[]).length){
