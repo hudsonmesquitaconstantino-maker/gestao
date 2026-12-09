@@ -1705,7 +1705,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=343; var APP_DATE='05/12/2026';
+var APP_VER=344; var APP_DATE='05/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -8807,7 +8807,7 @@ function openCfg(){
  '</div></details>'+
  '<details><summary><span class="v102setIcon">💾</span><div><b>Backup e recuperação</b><small>Cópia externa dos dados estruturados</small></div><i>⌄</i></summary><div class="v102settingsBody">'+
   '<div class="v102setBlock"><b>Backup dos dados</b><p>Inclui carros, manutenções, contratos, observações e termos. PDFs/Word permanecem na nuvem.</p><div class="filestat v102status" id="bkpStat">'+bkpAviso()+'</div><button class="btn" onclick="fazerBackup()">💾 Salvar backup agora</button></div>'+
-  '<div class="v102setBlock"><b>Restaurar backup</b><p>A restauração soma o que estiver faltando. Se o backup contiver um registro que você havia excluído, a restauração manual traz esse registro de volta de propósito.</p><input type="file" id="bkpIn" accept=".json"><button class="btn sec" onclick="restaurarBackup()">♻️ Restaurar de um backup</button></div>'+
+  '<div class="v102setBlock"><b>Restaurar backup</b><p>A restauração soma o que estiver faltando. Se o backup contiver um registro que você havia excluído, a restauração manual traz esse registro de volta de propósito.</p><input type="file" id="bkpIn" accept=".json" onchange="_bkpTalvezFechamento(this)"><button class="btn sec" onclick="restaurarBackup()">♻️ Restaurar de um backup</button></div>'+
  '</div></details>'+
  '<details><summary><span class="v102setIcon">🔗</span><div><b>Conexão e sincronização</b><small>Estado deste iPhone e chave da família</small></div><i>⌄</i></summary><div class="v102settingsBody">'+
   '<div class="v102setBlock"><div class="v102keyrow"><span>Chave atual</span><b>'+esc(key)+'</b></div><p>Proteções atuais: fila persistente, ACK real da nuvem, merge com túmulos, gravação transacional, timeout/retry, trava anti-apagão, reconexão/resync e verde somente com igualdade confirmada.</p><div class="filestat v102status" id="syncDiag">Verificando…</div><div class="filestat v102status" id="syncProbeStatus">Teste entre aparelhos: pronto para executar.</div><button class="btn sec" onclick="syncDiagRodar()">🛡️ Verificar integridade e sincronização</button><button class="btn sec" onclick="gDiagnosticoDetalhado151()">🔎 Gerar diagnóstico detalhado v152</button><button class="btn sec" onclick="gTestarNuvemNesteIphone()">☁️ Testar nuvem neste iPhone</button><button class="btn sec" onclick="gEnviarTesteSyncSeguro()">🧪 Testar ida e volta entre iPhones</button><button class="btn sec" onclick="closeSheet();pedirChave()">🔑 Trocar chave da família</button></div>'+
@@ -8857,6 +8857,9 @@ function mesclarBackupColecoes(d,ts){
  return add;
 }
 
+/* v344: escolheu o arquivo de fechamento do grupo? abre a conferência na hora (sem precisar do botão) */
+function _bkpTalvezFechamento(inp){var f=inp&&inp.files&&inp.files[0];if(!f||f.size>2e6)return;var fr=new FileReader();
+ fr.onload=function(){try{var pac=JSON.parse(fr.result);if(pac&&pac.tipo==='guimascar-fechamento-grupo'){inp.value='';fornGrupoArquivoAbre(pac)}}catch(e){}};fr.readAsText(f)}
 function restaurarBackup(){
  var inp=document.getElementById('bkpIn');
  if(!inp||!inp.files||!inp.files.length){toast('Escolha o arquivo de backup');return}
@@ -13085,7 +13088,8 @@ function fornGrupoPrev(){var el=document.getElementById('fgPrev');if(!el||!FGR)r
  el.innerHTML=h}
 /* v343: arquivo .json com os textos dos grupos (um por fornecedor) — abre a conferência de cada um, em fila */
 var FGQ=[];
-function fornGrupoArquivo(){var i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=function(){var f=i.files&&i.files[0];if(!f)return;var fr=new FileReader();
+function fornGrupoArquivo(){var i=document.getElementById('fgFile');if(!i){i=document.createElement('input');i.type='file';i.id='fgFile';i.style.cssText='position:fixed;left:-9999px;opacity:0';document.body.appendChild(i)}
+ i.value='';i.onchange=function(){var f=i.files&&i.files[0];if(!f)return;var fr=new FileReader();
  fr.onload=function(){try{fornGrupoArquivoAbre(JSON.parse(fr.result))}catch(e){toast('⚠️ Arquivo inválido')}};fr.readAsText(f)};i.click()}
 function fornGrupoArquivoAbre(pac){if(!pac||pac.tipo!=='guimascar-fechamento-grupo'||!(pac.fornecedores||[]).length){toast('⚠️ Esse arquivo não é de fechamento do grupo');return}
  FGQ=pac.fornecedores.slice();fornGrupoProx()}
@@ -13122,7 +13126,6 @@ function htmlFornAno(){
  var lsAnos=Object.keys(anos).sort().reverse(),ano=window._faAno&&anos[window._faAno]?window._faAno:lsAnos[0];
  var d=fornecedoresDoAno(ano),max=d.lista.length?Math.max.apply(null,d.lista.map(function(x){return x.total})):0;
  var h='<div class="card v99histcard" id="hFornAno"><div class="v99summary" style="cursor:default"><span>📈 Gasto por fornecedor</span><span>'+esc(ano)+'</span></div>';
- h+='<button class="btn mini sec" style="margin:6px 0 2px" onclick="fornGrupoArquivo()">📂 Importar arquivo de fechamento do grupo</button>';
  h+='<select onchange="window._faAno=this.value;render()" style="margin:6px 0 8px">'+lsAnos.map(function(a){return '<option value="'+a+'"'+(a===ano?' selected':'')+'>'+a+'</option>'}).join('')+'</select>';
  h+='<div class="kv" style="margin:2px 0 8px"><b style="font-weight:800;color:var(--tx)">TOTAL '+esc(ano)+'</b><span style="font-weight:800;color:var(--tx)">R$ '+fmtBRL(d.total)+'</span>'+
   '<b>↳ Frota Fábio</b><span>R$ '+fmtBRL(d.totalFrota)+'</span><b>↳ Frota Hudson</b><span>R$ '+fmtBRL(d.totalPessoal)+'</span>'+
@@ -13136,8 +13139,7 @@ function htmlFornAno(){
   for(var i=0;i<d.ateMes;i++){var v=x.meses[i];
    h+='<div class="faMes'+(Math.abs(v)<0.005?' zero':'')+'"><span>'+_MES_CURTO[i]+(x.ajM&&Math.abs(x.ajM[i])>0.004?' <i class="faAj" title="complemento do grupo">＋</i>':'')+'</span><div class="faBar"><i style="width:'+(v>0?Math.max(2,Math.round(v/maxM*100)):0)+'%"></i></div><span>'+(Math.abs(v)<0.005?'—':_fmtValSinal(v))+'</span></div>'}
   h+='<div class="faMedia">Média: <b>R$ '+fmtBRL(media)+'</b>/mês ('+_MES_CURTO[0]+'–'+_MES_CURTO[d.ateMes-1]+')'+(comCompra?' · nos meses com compra: <b>R$ '+fmtBRL(_r2(x.total/comCompra))+'</b>':'')+
-   '<br>Frota Fábio R$ '+fmtBRL(x.frota)+' · Frota Hudson R$ '+fmtBRL(x.pessoal)+(x.aj?' · Complemento do grupo '+_fmtValSinal(x.aj):'')+
-   '<div style="margin-top:8px"><button class="btn mini sec" onclick="event.stopPropagation();fornColarGrupo(\''+esc(x.chave||_fatChave(x.nome))+'\',\''+esc(String(x.nome).replace(/'/g,''))+'\')">📋 Colar fechamento do grupo</button></div></div></details>';
+   '<br>Frota Fábio R$ '+fmtBRL(x.frota)+' · Frota Hudson R$ '+fmtBRL(x.pessoal)+(x.aj?' · Complemento do grupo '+_fmtValSinal(x.aj):'')+'</div></details>';
  });
  return h+'</div>';
 }
