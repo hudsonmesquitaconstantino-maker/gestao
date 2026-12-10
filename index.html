@@ -1705,7 +1705,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=344; var APP_DATE='05/12/2026';
+var APP_VER=345; var APP_DATE='10/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -8796,6 +8796,7 @@ function openCfg(){
  '<div class="v102sysStats"><div><small>Versão</small><strong>v'+APP_VER+'</strong></div><div><small>Carros</small><strong>'+Object.keys(S?S.carros:{}).length+'</strong></div><div><small>Contratos</small><strong>'+Object.keys(S?S.contratos:{}).length+'</strong></div></div>'+
  '<div class="v102settings"><details open><summary><span class="v102setIcon">☁️</span><div><b>Documentos e nuvem</b><small>Importação, leitura e cópia offline</small></div><i>⌄</i></summary><div class="v102settingsBody">'+
   '<div class="v102setBlock"><b>Importação de documentos</b><p>Envie CRLV, vistoria GNV, PDF ou Word. O Gestão identifica e organiza os arquivos compatíveis.</p><input type="file" id="impIn" multiple accept=".pdf,.docx"><button class="btn" onclick="importar()">☁️ Enviar para a nuvem</button><div class="filestat" id="impStat"></div></div>'+
+  iaCfgHtml()+
   '<div class="v102setBlock"><b>Leitura inteligente</b><p>Relê CRLV e GNV e reaplica os dados reconhecidos.</p><button class="btn sec" onclick="varrerDocsAuto({force:true,stat:\'gnvLoteStat\'})">🔁 Reler todos os documentos</button><div class="filestat" id="gnvLoteStat"></div></div>'+
   '<div class="v102setBlock"><b>Documentos neste aparelho</b><p>Substitui cópias locais antigas pelas versões atuais da nuvem.</p><button class="btn" onclick="baixarTudoOffline()">🔄 Atualizar documentos deste aparelho</button><div class="filestat" id="offStat"></div></div>'+
  '</div></details>'+
@@ -10831,7 +10832,7 @@ function cnh7Avisos(o){
  if(o.cpf&&!cnh7CpfOk(o.cpf))o.avisos.push('CPF lido não confere (dígito) — confira');
  if(o.cnh&&!cnh7RegOk(o.cnh))o.avisos.push('Nº da CNH lido não confere (dígito) — confira');
  if(o.nomeCortado)o.avisos.push('Nome lido da faixa de baixo da CNH, onde vem ABREVIADO — confira letra por letra');
- else if(o.nomeConfira)o.avisos.push('O nome impresso e o da faixa de baixo da CNH não batem — confira o nome');
+ else if(o.nomeConfira)o.avisos.push(o._ia?'Confira o nome — a IA não teve certeza':'O nome impresso e o da faixa de baixo da CNH não batem — confira o nome');
  return o;
 }
 /* junta duas leituras da MESMA foto: o que faltou numa vem da outra; número conferido vence */
@@ -11032,7 +11033,7 @@ function cnh7Card(){
    if(d.avisos&&d.avisos.length)h+='<div class="n3info n3alertaBox">'+d.avisos.map(esc).join('<br>')+'</div>';
    if(d.validade&&d.validade<hoje())h+='<div class="n3info n3alertaBox">⚠️ A validade que eu li ('+dataBR(d.validade)+') já passou. Confira na CNH: se estiver vencida mesmo, peça a nova antes de assinar.</div>';
    if(CNH7.antigo)h+='<div class="cnh7nota">✓ Já foi motorista: endereço e telefone vieram do último contrato de '+esc(CNH7.antigo)+'.</div>';
-   h+='<div class="cnh7nota">Confira os campos abaixo com a foto antes de gerar.</div>';
+   h+='<div class="cnh7nota">'+(d._ia?'🤖 Lida pela IA (Claude). ':'')+'Confira os campos abaixo com a foto antes de gerar.</div>';
   }
  }
  return h+'</div>';
@@ -11087,6 +11088,114 @@ function cnh7Reset(){CNH7.doc=null;CNH7.dados=null;CNH7.lendo=false;CNH7.msg='';
 (function(){var o=window.vContratoN3;if(typeof o!=='function'||o._cnh7)return;
  var w=function(){if(!document.getElementById('n3c'))cnh7Reset();return o.apply(this,arguments)};w._cnh7=1;window.vContratoN3=w;})();
 
+/* ===================== v345 — CNH LIDA PELA IA (Claude Haiku) — Hudson 10/12/2026 =====================
+   O leitor de letras (OCR) erra em foto de celular (CNH de papel aberta, torta, fundo de colcha...).
+   Com a chave da API do Claude colada em ⚙️ Configurações, a CNH (foto ou PDF) vai para o Claude Haiku,
+   que devolve os campos já separados. A chave fica SÓ neste aparelho (localStorage) — não vai para a
+   nuvem, para o backup nem para o código. Sem chave, ou se a IA falhar, o app usa o leitor antigo.
+   Conferências que continuam valendo: CPF e nº da CNH só entram se o dígito conferir; o que a IA marcar
+   como dúvida fica vazio e amarelo para digitar. */
+var CNH7_IA_MODELOS=['claude-haiku-5-5','claude-haiku-4-5'];
+var CNH7_IA_PRECO={'claude-haiku-5-5':[0.10,0.50],'claude-haiku-4-5':[1,5]};
+function cnh7IaChave(){try{return String(localStorage.getItem('gestao_iaKey')||'').trim()}catch(e){return ''}}
+function cnh7IaUso(){try{var u=JSON.parse(localStorage.getItem('gestao_iaUso')||'{}');return u&&u.ym===hoje().slice(0,7)?u:{ym:hoje().slice(0,7),n:0,usd:0}}catch(e){return {ym:hoje().slice(0,7),n:0,usd:0}}}
+function cnh7IaConta(modelo,usage){try{var u=cnh7IaUso(),pr=CNH7_IA_PRECO[modelo]||[1,5];u.n=(u.n||0)+1;
+ u.usd=(Number(u.usd)||0)+((Number(usage&&usage.input_tokens)||0)*pr[0]+(Number(usage&&usage.output_tokens)||0)*pr[1])/1e6;localStorage.setItem('gestao_iaUso',JSON.stringify(u))}catch(e){}}
+var CNH7_IA_PROMPT='Leia a CNH (Carteira Nacional de Habilitação do Brasil) desta imagem/PDF. Pode ser foto torta, de lado ou de cabeça para baixo, com fundo bagunçado; CNH antiga de papel (aberta, com frente e verso juntos), CNH nova (de 2022 em diante) ou CNH Digital do gov.br.\n'+
+ 'Responda SOMENTE com um JSON, sem nenhum texto antes ou depois, exatamente com estas chaves:\n'+
+ '{"nome":"","cpf":"","rg":"","rg_orgao":"","rg_uf":"","registro":"","validade":"","nascimento":"","categoria":"","giro":0,"duvidas":[]}\n'+
+ 'Regras:\n'+
+ '- nome: campo "2 e 1 NOME E SOBRENOME" — o nome completo do motorista, em maiúsculas. NÃO é a filiação (pai/mãe), nem a assinatura, nem o nome do presidente do Detran.\n'+
+ '- cpf: campo "4d CPF" — só os 11 números.\n'+
+ '- rg: campo "4c DOC. IDENTIDADE / ÓRG. EMISSOR / UF" — só o número do documento. Ex.: "123456789DETRANRJ" vira rg "123456789", rg_orgao "DETRAN", rg_uf "RJ".\n'+
+ '- registro: campo "5 Nº REGISTRO" — 11 números (às vezes impresso em vermelho). NÃO use o número impresso na vertical na lateral, nem os números do verso (perto de "ASSINATURA DO EMISSOR", nem o código do estado tipo "RJ123456789"), nem o CPF.\n'+
+ '- validade: campo "4b VALIDADE", no formato dd/mm/aaaa.\n'+
+ '- nascimento: campo "3 DATA, LOCAL E UF DE NASCIMENTO" — só a data, dd/mm/aaaa.\n'+
+ '- categoria: campo "9 CAT HAB" (ex.: B, AB, D, AD).\n'+
+ '- giro: quantos graus a imagem precisa girar no sentido horário para o texto da CNH ficar em pé: 0, 90, 180 ou 270.\n'+
+ '- duvidas: lista com os nomes das chaves que você não conseguiu ler com certeza (ex.: ["rg"]). Campo ilegível fica "" e entra na lista. Nunca invente nem chute números ou letras.';
+function cnh7IaFetch(chave,modelo,content,maxTok){
+ var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}},45000);
+ return fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ctl?ctl.signal:undefined,
+  headers:{'content-type':'application/json','x-api-key':chave,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+  body:JSON.stringify({model:modelo,max_tokens:maxTok||500,temperature:0,messages:[{role:'user',content:content}]})})
+ .then(function(r){clearTimeout(tm);return r.json().catch(function(){return {}}).then(function(j){return {st:r.status,j:j}})},
+  function(e){clearTimeout(tm);var x=new Error(e&&e.name==='AbortError'?'a IA demorou demais':'sem internet para a IA');x.iaRede=true;throw x});
+}
+function cnh7IaErro(st,j){var m=String((j&&j.error&&j.error.message)||'');
+ if(st===401||st===403)return 'chave da IA inválida';
+ if(/credit|balance|billing/i.test(m))return 'conta da IA sem crédito';
+ if(st===429||st===529||st>=500)return 'IA ocupada agora';
+ return 'IA recusou ('+st+(m?': '+m.slice(0,80):'')+')'}
+/* chama o 1º modelo; se ele não existir mais na conta, tenta o próximo */
+function cnh7IaChama(content,maxTok,semConta){
+ var chave=cnh7IaChave();if(!chave)return Promise.reject(new Error('sem chave da IA'));
+ function tenta(i){var modelo=CNH7_IA_MODELOS[i];
+  return cnh7IaFetch(chave,modelo,content,maxTok).then(function(r){
+   if(r.st===200){if(!semConta)cnh7IaConta(modelo,r.j.usage);return {modelo:modelo,j:r.j}}
+   var m=String((r.j&&r.j.error&&r.j.error.message)||'');
+   if((r.st===404||(r.st===400&&/model/i.test(m)))&&i+1<CNH7_IA_MODELOS.length)return tenta(i+1);
+   throw new Error(cnh7IaErro(r.st,r.j))})}
+ return tenta(0)}
+function _iaData(v){var m=String(v||'').match(/(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{4})/);if(!m)return '';
+ var iso=m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);var d=new Date(iso+'T12:00:00');return (isNaN(d)||d.getDate()!==+m[1])?'':iso}
+function cnh7IaResultado(txt){
+ var a=String(txt||''),i=a.indexOf('{'),f=a.lastIndexOf('}');if(i<0||f<=i)throw new Error('a IA não devolveu os dados');
+ var j=JSON.parse(a.slice(i,f+1)),du=(j.duvidas||[]).map(function(x){return String(x).toLowerCase()});
+ var tem=function(k){return du.indexOf(k)<0};
+ var dig=function(v){return String(v||'').replace(/\D/g,'')};
+ var o={avisos:[],rgs:[],cats:[],_ia:true,_exato:true,_texto:'(lida pela IA)'};
+ var nome=String(j.nome||'').toUpperCase().replace(/[^A-ZÀ-Ý' ]/g,' ').replace(/\s+/g,' ').trim();
+ if(nome.split(' ').length>=2&&tem('nome'))o.nome=nome;else if(nome){o.nome=nome;o.nomeConfira=true}
+ var cpf=dig(j.cpf);if(cpf.length===11){if(tem('cpf'))o.cpf=cpf;else o.cpfDuvida=cpf}
+ var reg=dig(j.registro);if(reg.length===11){if(tem('registro'))o.cnh=reg;else o.cnhDuvida=reg}else if(reg)o.cnhDuvida=reg;
+ var rg=String(j.rg||'').toUpperCase().replace(/[^0-9A-Z]/g,''),org=String(j.rg_orgao||'').toUpperCase().replace(/[^A-Z]/g,''),uf=String(j.rg_uf||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,2);
+ if(rg&&tem('rg'))o.rgs=[{v:rg,org:org?(org+(uf?'/'+uf:'')):''}];else o.rgDuvida=true;
+ var val=_iaData(j.validade),nas=_iaData(j.nascimento),hj=hoje(),ano=+hj.slice(0,4);
+ if(val&&+val.slice(0,4)>=ano-6&&+val.slice(0,4)<=ano+12&&tem('validade'))o.validade=val;
+ if(nas&&+nas.slice(0,4)>=ano-100&&+nas.slice(0,4)<=ano-17&&tem('nascimento'))o.nasc=nas;
+ var cat=String(j.categoria||'').toUpperCase().replace(/[^A-E]/g,'');if(cat&&cat.length<=3&&tem('categoria'))o.cats=[cat];
+ var g=Number(j.giro)||0;o._giro=[90,180,270].indexOf(g)>=0?g:0;
+ cnh7Avisos(o);
+ return o}
+function cnh7LerIA(doc,status){
+ if(status)status('Lendo a CNH com a IA…');
+ var bloco=/pdf/i.test(doc.mime)?{type:'document',source:{type:'base64',media_type:'application/pdf',data:doc.b64}}:
+  {type:'image',source:{type:'base64',media_type:'image/jpeg',data:doc.b64}};
+ return cnh7IaChama([bloco,{type:'text',text:CNH7_IA_PROMPT}],500).then(function(r){
+  var tx=((r.j.content||[]).filter(function(c){return c.type==='text'})[0]||{}).text||'';
+  var o=cnh7IaResultado(tx);o._modelo=r.modelo;return o})}
+/* IA primeiro; se faltar CPF ou nº da CNH conferidos, o leitor antigo só COMPLEMENTA esses números (que têm dígito) */
+(function(){var o=window.cnh7Ler;if(typeof o!=='function'||o._ia)return;
+ var w=function(doc,status){var self=this,args=arguments;
+  if(!cnh7IaChave()||!doc||!doc.b64)return o.apply(self,args);
+  return cnh7LerIA(doc,status).then(function(ia){
+   if(ia.cpf&&ia.cnh)return ia;
+   if(status)status('Conferindo os números pelo leitor do aparelho…');
+   return o.apply(self,args).then(function(oc){
+    if(oc&&!ia.cpf&&oc.cpf&&cnh7CpfOk(oc.cpf)){ia.cpf=oc.cpf;delete ia.cpfDuvida}
+    if(oc&&!ia.cnh&&oc.cnh&&cnh7RegOk(oc.cnh)){ia.cnh=oc.cnh;delete ia.cnhDuvida}
+    if(oc&&!ia.validade&&oc.validade)ia.validade=oc.validade;
+    if(oc&&!ia.nasc&&oc.nasc)ia.nasc=oc.nasc;
+    cnh7Avisos(ia);
+    return ia},function(){return ia})},
+  function(e){try{toast('🤖 '+e.message+' — lendo pelo leitor do aparelho')}catch(x){}return o.apply(self,args)})};
+ w._ia=1;window.cnh7Ler=w;})();
+/* ⚙️ Configurações: colar / testar / tirar a chave */
+function iaCfgHtml(){var k=cnh7IaChave(),u=cnh7IaUso();
+ return '<div class="v102setBlock" id="iaBlk"><b>Leitura de CNH pela IA (Claude)</b><p>Com a chave da API do Claude, a CNH — foto torta, de lado, CNH de papel ou PDF — é lida pela IA. A chave fica só neste aparelho: não vai para a nuvem, nem para o backup. Cada CNH custa menos de R$ 0,01.</p>'+
+  (k?'<div class="filestat v102status">✅ Chave salva (…'+esc(k.slice(-4))+') · este mês: '+(u.n||0)+' leitura'+((u.n||0)===1?'':'s')+(u.usd?' (≈ US$ '+(Math.round(u.usd*10000)/10000).toFixed(4).replace('.',',')+')':'')+'</div>':'<div class="filestat v102status">Sem chave: a CNH é lida pelo leitor do aparelho (pode errar em foto).</div>')+
+  '<input type="password" id="iaKeyIn" placeholder="'+(k?'Colar outra chave (sk-ant-…)':'Colar a chave da API (sk-ant-…)')+'" autocomplete="off" autocapitalize="off" spellcheck="false">'+
+  '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="iaSalvaChave()">Salvar</button>'+(k?'<button class="btn sec" style="flex:1" onclick="iaTesta()">Testar</button><button class="btn sec" style="flex:1" onclick="iaTiraChave()">Tirar</button>':'')+'</div>'+
+  '<div class="filestat" id="iaStat"></div></div>'}
+function iaRedesenha(){var b=document.getElementById('iaBlk');if(b)b.outerHTML=iaCfgHtml()}
+function iaSalvaChave(){var e=document.getElementById('iaKeyIn'),v=String((e&&e.value)||'').trim().replace(/\s+/g,'');
+ if(!/^sk-ant-[A-Za-z0-9_\-]{20,}$/.test(v)){var st=document.getElementById('iaStat');if(st)st.textContent='⚠️ Isso não parece uma chave da API do Claude (começa com sk-ant-).';return}
+ try{localStorage.setItem('gestao_iaKey',v)}catch(x){toast('⚠️ Não consegui salvar neste aparelho');return}
+ iaRedesenha();iaTesta()}
+function iaTiraChave(){try{localStorage.removeItem('gestao_iaKey')}catch(e){}iaRedesenha();toast('Chave da IA tirada deste aparelho')}
+function iaTesta(){var st=document.getElementById('iaStat');if(st)st.textContent='Testando…';
+ cnh7IaChama([{type:'text',text:'Responda apenas: ok'}],5,true).then(function(r){if(st)st.textContent='✅ Funcionando ('+r.modelo+'). Pode mandar CNH.'},function(e){if(st)st.textContent='⚠️ '+e.message})}
 /* ---------- ao gerar o contrato: guarda a CNH no contrato ---------- */
 function cnh7SubirDoc(path,doc){
  var d={b64:doc.b64,name:doc.name||'CNH',mime:doc.mime,size:Math.round(doc.b64.length*0.75),em:Date.now()};
