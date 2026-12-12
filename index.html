@@ -1706,7 +1706,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=349; var APP_DATE='12/12/2026';
+var APP_VER=350; var APP_DATE='12/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -1938,6 +1938,9 @@ function separaEndereco(txt){
  txt=txt.replace(/\s*[–—-]?\s*\bCEP\b[\s:]*[\d.\-]+\s*$/i,''); /* tira "CEP 00000-000" do fim */
  txt=txt.replace(/\s*[–—-]\s*$/,''); /* tira travessão solto no fim */
  var p=txt.split(/\s*[,–—]\s+|\s+-\s+/).map(function(x){return x.trim()}).filter(Boolean);
+ /* v350: uma parte só e sem cara de rua (sem número, sem "Rua/Av/Estrada…") é a cidade — ex.: "Itaborai", "Maricá/RJ" */
+ if(p.length===1&&!/\d/.test(p[0])&&!/^(rua|r\.|av\.?|avenida|estrada|estr\.?|travessa|tv\.?|rodovia|rod\.?|alameda|al\.?|pra[cç]a|largo|beco|via|servid[aã]o|loteamento|condom[ií]nio|quadra|lote)\b/i.test(p[0])){
+  var m1=p[0].match(/^(.*?)\s*[\/\-]\s*([A-Za-z]{2})$/);if(m1){o.cidade=m1[1].trim();o.uf=m1[2].toUpperCase()}else o.cidade=p[0];return o}
  if(p.length)o.rua=p[0];
  if(p.length>=2){
   var ult=p[p.length-1],mu=ult.match(/^(.*?)[\/\-]\s*([A-Za-z]{2})$/);
@@ -16504,5 +16507,76 @@ function e3SitSet(v){E3.sit=v;_msitE3Desenha()}
  document.head.appendChild(st)})();
 </script>
 
+<script>
+/* ===================== v350 — Hudson 12/12/2026 =====================
+   "Corrigir contrato" no MESMO formato da criação do contrato: blocos Motorista, Endereço (CEP completa a
+   rua; Rua, Número, Complemento, Bairro, Cidade e UF separados) e Condições, com as linhas do iPhone.
+   Só reorganiza os campos que já existem (mesmos ids) — salvar, validar, histórico e Word seguem iguais. */
+function _ecRow(dst,id,rot,cls){var e=document.getElementById(id);if(!e||!dst)return null;var row=document.createElement('div');row.className='n3f'+(cls?' '+cls:'');var sp=document.createElement('span');sp.innerHTML=rot;row.appendChild(sp);row.appendChild(e);dst.appendChild(row);return row}
+function _ecCepVazio(v){var d=String(v||'').replace(/\D/g,'');return !d||/^0+$/.test(d)}
+function ecEndMudou(){var t=document.getElementById('ecEnd');if(t){t.dataset.mexeu='1';t.value=montaEndereco('ec')}}
+function ecBuscaCep(d){if(!window.fetch)return;
+ fetch('https://viacep.com.br/ws/'+d+'/json/').then(function(r){return r.json()}).then(function(j){
+  if(!j||j.erro){toast('CEP não encontrado — preencha a rua');return}
+  var set=function(k,v){var e=document.getElementById(k);if(e&&v)e.value=v};
+  set('ecRua',j.logradouro);set('ecBairro',j.bairro);set('ecCidade',j.localidade);set('ecUf',j.uf);ecEndMudou();
+  var n=document.getElementById('ecNum');if(n&&!n.value)try{n.focus()}catch(e){}
+  toast('Endereço do CEP preenchido')}).catch(function(){})}
+function ecCondInfo(){var el=document.getElementById('ecCondInfo');if(!el)return;var i=(document.getElementById('ecIni')||{}).value||'',f=(document.getElementById('ecFim')||{}).value||'';
+ if(!i||!f||f<i){el.textContent='';return}var d=Math.round((new Date(f+'T12:00:00')-new Date(i+'T12:00:00'))/864e5);
+ el.textContent=Math.round(d/7)+' semanas · termina '+['domingo','segunda','terça','quarta','quinta','sexta','sábado'][new Date(f+'T12:00:00').getDay()]+', '+dataBR(f)}
+function _ecMonta(id){
+ var b=document.getElementById('sheetBody2'),ct=S.contratos[id];if(!b||!ct||!document.getElementById('ecIni')||document.getElementById('ecN3'))return;
+ var l=ct.locatario||{},end=separaEndereco(l.endereco||'');
+ var w=document.createElement('div');w.id='ecN3';
+ var H=function(t){var h=document.createElement('div');h.className='n3h';h.innerHTML=t;w.appendChild(h)},G=function(id2,cls){var g=document.createElement('div');g.className='n3grp'+(cls?' '+cls:'');if(id2)g.id=id2;w.appendChild(g);return g};
+ /* motorista */
+ if(document.getElementById('ecNome')){H('Motorista');var gm=G('ecGMot');
+  _ecRow(gm,'ecNome','Nome completo','n3col');_ecRow(gm,'ecCpf','CPF');_ecRow(gm,'ecTel','Telefone');_ecRow(gm,'ecRgNum','RG');_ecRow(gm,'ecRgOrg','Órgão do RG');_ecRow(gm,'ecCnh','CNH');_ecRow(gm,'ecCnhVal','Validade da CNH');
+  /* endereço em partes, como na criação; o texto do contrato é montado delas */
+  H('Endereço <small>o CEP completa a rua</small>');var ge=G('ecGEnd');
+  var cep=document.getElementById('ecCep');if(cep){if(_ecCepVazio(cep.value))cep.value='';cep.placeholder='00000-000';_ecRow(ge,'ecCep','CEP')}
+  var campo=function(k,rot,v,cls,extra){var e=document.createElement('input');e.id='ec'+k;e.value=v||'';e.setAttribute('autocomplete','off');if(extra)Object.keys(extra).forEach(function(a){e.setAttribute(a,extra[a])});e.addEventListener('input',ecEndMudou);document.body.appendChild(e);_ecRow(ge,'ec'+k,rot,cls)};
+  campo('Rua','Rua',end.rua,'n3col',{placeholder:'Rua, avenida…'});campo('Num','Número',end.num,'',{inputmode:'numeric',placeholder:'S/N'});campo('Compl','Complemento',end.compl,'',{placeholder:'Casa, apto…'});
+  campo('Bairro','Bairro',end.bairro);campo('Cidade','Cidade',end.cidade);campo('Uf','UF',end.uf,'',{maxlength:'2',autocapitalize:'characters'});
+  var t=document.getElementById('ecEnd');if(t){t.hidden=true;t.dataset.mexeu='';w.appendChild(t)}
+  if(cep){cep.dataset.ok=cep.value.replace(/\D/g,'');cep.addEventListener('input',function(){var d=cep.value.replace(/\D/g,'');if(d.length===8&&d!==cep.dataset.ok){cep.dataset.ok=d;ecBuscaCep(d)}})}
+  try{mascaraInput(document.getElementById('ecCpf'),fmtCPF);mascaraInput(cep,fmtCEP);mascaraInput(document.getElementById('ecTel'),fmtTel)}catch(e){}}
+ /* condições — mesma ordem da criação */
+ H('Condições');var gc=G('ecGCond');
+ _ecRow(gc,'ecSemanal','Semanal (R$)');_ecRow(gc,'ecCaucao','Caução (R$)');_ecRow(gc,'ecMultaDia','Multa por dia de atraso');_ecRow(gc,'ecMultaResc','Multa de rescisão');
+ _ecRow(gc,'ecPrazoSel','Prazo mínimo','n3col');_ecRow(gc,'ecIni','Início');_ecRow(gc,'ecFim','Fim <small>1ª quarta após <span class="ecPrazoN">'+((CTEDIT&&CTEDIT.meses)||ctMeses(ct))+'</span> meses</small>');
+ _ecRow(gc,'ecKm','Km inicial');_ecRow(gc,'ecComb','Combustíveis');_ecRow(gc,'ecAcess','Acessórios','n3col');
+ var inf=document.createElement('div');inf.className='n3info';inf.id='ecCondInfo';w.appendChild(inf);
+ /* caução em partes e semana antecipada (já existiam) */
+ var cx=document.getElementById('n28EBox');if(cx){H('Como a caução foi / vai ser paga');var gx=G('','n3pad');gx.appendChild(cx)}
+ var s34=document.getElementById('n28E34');if(s34){H('Semana antecipada');var gs=G('','n3pad');gs.appendChild(s34);var d34=document.getElementById('n28E34d');if(d34)gs.appendChild(d34)}
+ /* encaixa no lugar e tira o que sobrou do formato antigo (títulos, rótulos e caixas vazias) */
+ var primeiro=[].slice.call(b.children).filter(function(x){return x.classList&&x.classList.contains('sect')})[0],bt=b.querySelector('button.btn.ok');
+ if(!primeiro||!bt){b.insertBefore(w,bt||null);return}
+ b.insertBefore(w,primeiro);var n=w.nextSibling;
+ while(n&&n!==bt){var prox=n.nextSibling;if(!(n.querySelector&&n.querySelector('input,select,textarea,button')))n.parentNode.removeChild(n);n=prox}
+ ['ecIni','ecFim'].forEach(function(k){var e=document.getElementById(k);if(e)e.addEventListener('change',ecCondInfo)});
+ ecCondInfo();
+}
+(function(){var o=window.editarContratoVigente;if(typeof o!=='function'||o._v350)return;
+ var w=function(id){var r=o.apply(this,arguments);try{_ecMonta(id)}catch(e){try{console.warn('ecMonta',e)}catch(x){}}return r};
+ w._v350=1;window.editarContratoVigente=w;})();
+/* o prazo também atualiza o texto do Fim e a linha de semanas */
+(function(){var o=window.ecPrazo;if(typeof o!=='function'||o._v350)return;
+ var w=function(m){var r=o.apply(this,arguments);try{document.querySelectorAll('.ecPrazoN').forEach(function(x){x.textContent=String((CTEDIT&&CTEDIT.meses)||m)});ecCondInfo()}catch(e){}return r};
+ w._v350=1;window.ecPrazo=w;})();
+(function(){var o=window.ecIniMudou;if(typeof o!=='function'||o._v350)return;
+ var w=function(){var r=o.apply(this,arguments);try{ecCondInfo()}catch(e){}return r};w._v350=1;window.ecIniMudou=w;})();
+/* ao salvar: o endereço só muda se alguma parte dele foi mexida (não reescreve o texto salvo à toa) */
+(function(){var o=window.salvarCorrecaoContrato;if(typeof o!=='function'||o._v350)return;
+ var w=function(id){try{var t=document.getElementById('ecEnd');if(t&&document.getElementById('ecRua')&&t.dataset.mexeu==='1')t.value=montaEndereco('ec');
+  var cep=document.getElementById('ecCep'),ct=S.contratos[id];if(cep&&ct&&ct.locatario&&_ecCepVazio(cep.value)&&_ecCepVazio(ct.locatario.cep))cep.value=String(ct.locatario.cep||'')}catch(e){}
+  return o.apply(this,arguments)};
+ w._v350=1;window.salvarCorrecaoContrato=w;})();
+(function(){try{var st=document.createElement('style');st.id='ec350css';
+ st.textContent='#ecN3 .n3h:first-child{margin-top:6px!important}#ecN3 .n3pad{padding:4px 12px 10px}#ecN3 .n3info{margin:-2px 0 6px}#ecN3 .n3f input[type=date]{max-width:60%}#ecN3 .ctPrazo{margin:6px 0 10px}';
+ document.head.appendChild(st)}catch(e){}})();
+</script>
 </body>
 </html>
