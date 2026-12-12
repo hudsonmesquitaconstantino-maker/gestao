@@ -1205,6 +1205,7 @@ nav.g2nav button.g2plus:active{transform:scale(.94)}
 .n3ult{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;border:0;border-top:.5px solid var(--bord);background:none;padding:10px 16px;text-align:left;font-family:var(--sf);color:var(--tx);min-height:46px}
 .n3ultD{font-size:14px;color:var(--tx2);font-variant-numeric:tabular-nums}.n3ultT{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.n3ultT i{font-style:normal;color:var(--tx2)}.n3ultV{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 .n3kits{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 4px}
+.ctPrazo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 8px;width:100%}.ctPrazo .n3chip{justify-content:center;padding:0 4px;white-space:nowrap}
 .n3kit,.n3chip{border:0;background:var(--card);color:var(--tx);font:500 15px var(--sf);border-radius:999px;padding:0 14px;min-height:36px;display:inline-flex;align-items:center;gap:6px;box-shadow:0 0 0 .5px var(--bord),0 1px 2px rgba(17,24,39,.04);cursor:pointer}
 .n3kit.on,.n3chip.on{background:#1C1C1E;color:#fff;box-shadow:none}
 .n3chip small{font-size:12px;color:inherit;opacity:.6}
@@ -1705,7 +1706,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=348; var APP_DATE='11/12/2026';
+var APP_VER=349; var APP_DATE='12/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -1743,18 +1744,22 @@ function fmtKm(n){n=parseInt(n,10)||0;return n.toLocaleString('pt-BR')}
 function hoje(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function dataBR(iso){if(!iso)return'';var p=iso.split('-');return p[2]+'/'+p[1]+'/'+p[0]}
 function dataLonga(iso){if(!iso)return'';var p=iso.split('-');return ('0'+parseInt(p[2],10)).slice(-2)+' de '+MESES[parseInt(p[1],10)-1]+' de '+p[0]}
-function mais3Meses(iso){
+/* v349 (Hudson 12/12): prazo mínimo escolhível — 3 (padrão), 6, 9 ou 12 meses; renova por igual período (cl. 2.2) */
+var CT_PRAZOS=[3,6,9,12];
+function ctMeses(ct){var m=parseInt(ct&&ct.prazoMeses,10);return CT_PRAZOS.indexOf(m)>=0?m:3}
+function mais3Meses(iso){return maisMeses(iso,3)}
+function maisMeses(iso,n){n=parseInt(n,10)||3;
  var p=String(iso||'').split('-'),y=parseInt(p[0],10),m=parseInt(p[1],10)-1,d=parseInt(p[2],10);
  if(!y||m<0||m>11||!d)return '';
- var alvo=m+3,ya=y+Math.floor(alvo/12),ma=((alvo%12)+12)%12;
+ var alvo=m+n,ya=y+Math.floor(alvo/12),ma=((alvo%12)+12)%12;
  var ultimo=new Date(ya,ma+1,0).getDate(),dia=Math.min(d,ultimo);
  return ya+'-'+('0'+(ma+1)).slice(-2)+'-'+('0'+dia).slice(-2);
 }
 /* v135 — os contratos da GuimasCar encerram sempre em uma quarta-feira.
-   Primeiro calcula 3 meses de calendário; depois avança para a primeira quarta-feira
+   Primeiro calcula o prazo do contrato (3 meses, ou 6/9/12 se escolhido) em meses de calendário; depois avança para a primeira quarta-feira
    naquela data ou depois dela. Se o alvo já cair numa quarta, mantém a própria data. */
-function fimContratoQuarta(iso){
- var base=mais3Meses(iso);if(!base)return '';
+function fimContratoQuarta(iso,meses){
+ var base=maisMeses(iso,meses||3);if(!base)return '';
  var p=base.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);
  if(isNaN(d.getTime()))return '';
  var falta=(3-d.getDay()+7)%7; /* getDay(): domingo=0 ... quarta=3 */
@@ -4488,7 +4493,7 @@ function preencherContratoTransferido(){
  set('ncNome',l.nome||'');set('ncCpf',showCPF(l.cpf||''));set('ncRgNum',rg.num);set('ncRgOrg',rg.org);set('ncCnh',rg.cnh);set('ncCnhVal',rg.cnhVal);
  set('ncRua',end.rua);set('ncNum',end.num);set('ncCompl',end.compl);set('ncBairro',end.bairro);set('ncCidade',end.cidade||'São Gonçalo');set('ncUf',end.uf||'RJ');set('ncCep',showCEP(l.cep||''));set('ncTel',showTel(l.tel||''));
  if(ct.semanal)set('ncSemanal',fmtBRL(ct.semanal));if(ct.caucao)set('ncCaucao',fmtBRL(ct.caucao));if(ct.multaDiaria)set('ncMultaDia',fmtBRL(ct.multaDiaria));if(ct.multaRescisao)set('ncMultaResc',fmtBRL(ct.multaRescisao));
- set('ncIni',hoje());set('ncFim',fimContratoQuarta(hoje()));
+ set('ncIni',hoje());set('ncFim',fimContratoQuarta(hoje(),ctMeses(ct)));try{ncPrazo(ctMeses(ct),true)}catch(e){}
  var px=_pixPreferidoTransfer(dest.locadorId,ct);set('ncPixBanco',px.banco);set('ncPixFav',px.fav);set('ncPixTipo',px.tipo);set('ncPixChave',fmtPixChave(px.chave,px.tipo));ncPixTipoChange(true);
  NCPARC=[];var cl=String(ct.cl34||'').trim(),modo='nao';
  if(cl){var ps=_parcelasDeCl34(cl);if(/da seguinte forma/i.test(cl)&&ps.length){modo='parcelado';NCPARC=ps}else modo='avista'}
@@ -4519,13 +4524,14 @@ function editarContratoVigente(id){
  if(ct.origem!=='gerado'){toast('Contratos importados/históricos ficam protegidos. Use esta correção nos contratos gerados pelo Gestão.');return}
  if(ct.status!=='vigente'){toast('Somente o contrato vigente pode ser corrigido por esta tela');return}
  var c=S.carros&&S.carros[ct.carro];if(!c){toast('Carro do contrato não encontrado');return}
- CTEDIT={id:id,pk:ct.carro,ini:ct.inicio||'',fim:ct.fim||'',km:Number(ct.kmInicial)||0,dur:_ctDiasEntre(ct.inicio,ct.fim),fimManual:false};
+ CTEDIT={id:id,pk:ct.carro,ini:ct.inicio||'',fim:ct.fim||'',km:Number(ct.kmInicial)||0,dur:_ctDiasEntre(ct.inicio,ct.fim),fimManual:false,meses:ctMeses(ct)};
  var aviso=ct.temPdf?'<div class="sourceWarning" style="margin:8px 0">⚠️ Este contrato possui PDF anexado. A correção atualiza o cadastro e gera um novo Word, mas NÃO altera automaticamente o PDF já anexado.</div>':'';
  openSheet('<h3>✏️ Corrigir contrato</h3>'+
   '<p class="sub"><b>'+esc(c.nome)+' · '+esc(fmtPlaca(c.placa))+'</b><br>'+esc(ct.locatario&&ct.locatario.nome||'')+'<br>O contrato continua sendo o mesmo. Altere apenas o que estiver errado.</p>'+aviso+
   '<div class="sect">Datas e quilometragem</div>'+
+  '<label>Prazo mínimo</label><div class="n3kits ctPrazo" id="ecPrazoSel">'+CT_PRAZOS.map(function(m){return '<button type="button" class="n3chip'+(m===ctMeses(ct)?' on':'')+'" data-m="'+m+'" onclick="ecPrazo('+m+')">'+m+' meses</button>'}).join('')+'</div>'+
   '<div class="grid2"><div><label>Início do contrato</label><input type="date" id="ecIni" value="'+esc(ct.inicio||'')+'" onchange="ecIniMudou()"></div><div><label>Fim do contrato</label><input type="date" id="ecFim" value="'+esc(ct.fim||'')+'" onchange="if(CTEDIT)CTEDIT.fimManual=true"></div></div>'+
-  '<div class="sub" style="margin:-2px 0 8px">Ao mudar o início, o fim vai automaticamente para a primeira quarta-feira na data de 3 meses ou depois dela. Se você alterar o fim manualmente, o Gestão respeita sua escolha.</div>'+
+  '<div class="sub" style="margin:-2px 0 8px">Ao mudar o início ou o prazo, o fim vai automaticamente para a primeira quarta-feira depois do prazo. Se você alterar o fim manualmente, o Gestão respeita sua escolha.</div>'+
   '<label>Quilometragem inicial</label><input id="ecKm" inputmode="numeric" value="'+esc(String(ct.kmInicial||''))+'" placeholder="Ex.: 52310">'+
   '<div class="sect" style="margin-top:15px">Condições financeiras</div>'+
   '<div class="grid2"><div><label>Valor semanal (R$)</label><input id="ecSemanal" inputmode="decimal" value="'+esc(fmtBRL(ct.semanal||0))+'" oninput="ecMultaDiaAuto()"></div><div><label>Caução (R$)</label><input id="ecCaucao" inputmode="decimal" value="'+esc(fmtBRL(ct.caucao||0))+'"></div></div>'+
@@ -4540,10 +4546,14 @@ function editarContratoVigente(id){
 function ecIniMudou(){
  if(!CTEDIT||CTEDIT.fimManual)return;
  var e=document.getElementById('ecIni'),f=document.getElementById('ecFim');if(!e||!f||!e.value)return;
- f.value=fimContratoQuarta(e.value);
+ f.value=fimContratoQuarta(e.value,CTEDIT.meses||3);
 }
+/* trocar o prazo é escolha explícita: o fim volta a ser calculado pelo prazo novo */
+function ecPrazo(m){if(!CTEDIT)return;m=CT_PRAZOS.indexOf(+m)>=0?+m:3;CTEDIT.meses=m;CTEDIT.fimManual=false;
+ document.querySelectorAll('#ecPrazoSel .n3chip').forEach(function(b){b.classList.toggle('on',+b.getAttribute('data-m')===m)});
+ var e=document.getElementById('ecIni'),f=document.getElementById('ecFim');if(e&&f&&e.value)f.value=fimContratoQuarta(e.value,m)}
 function _ctCamposMudaram(antes,depois){
- var r=[];['inicio','fim','kmInicial','semanal','caucao','multaDiaria','multaRescisao','acessorios','combustiveis'].forEach(function(k){if(String(antes[k]==null?'':antes[k])!==String(depois[k]==null?'':depois[k]))r.push(k)});return r;
+ var r=[];['inicio','fim','prazoMeses','kmInicial','semanal','caucao','multaDiaria','multaRescisao','acessorios','combustiveis'].forEach(function(k){if(String(antes[k]==null?'':antes[k])!==String(depois[k]==null?'':depois[k]))r.push(k)});return r;
 }
 function _ctAtualizaCl34Semanal(txt,antes,depois){
  txt=String(txt||'');antes=Number(antes)||0;depois=Number(depois)||0;
@@ -4568,11 +4578,11 @@ function salvarCorrecaoContrato(id){
  if(km<=0){toast('Confira a quilometragem inicial');return}
  if(semanal<=0){toast('Confira o valor semanal');return}
  if(caucao<0||multaDia<0||multaResc<0){toast('Os valores financeiros não podem ser negativos');return}
- var antes={inicio:ct.inicio||'',fim:ct.fim||'',kmInicial:Number(ct.kmInicial)||0,semanal:Number(ct.semanal)||0,caucao:Number(ct.caucao)||0,multaDiaria:Number(ct.multaDiaria)||0,multaRescisao:Number(ct.multaRescisao)||0,acessorios:ct.acessorios||'',combustiveis:ct.combustiveis||''};
- var depois={inicio:ini,fim:fim,kmInicial:km,semanal:semanal,caucao:caucao,multaDiaria:multaDia,multaRescisao:multaResc,acessorios:gi('ecAcess'),combustiveis:gi('ecComb')};
+ var antes={inicio:ct.inicio||'',fim:ct.fim||'',prazoMeses:ctMeses(ct),kmInicial:Number(ct.kmInicial)||0,semanal:Number(ct.semanal)||0,caucao:Number(ct.caucao)||0,multaDiaria:Number(ct.multaDiaria)||0,multaRescisao:Number(ct.multaRescisao)||0,acessorios:ct.acessorios||'',combustiveis:ct.combustiveis||''};
+ var depois={inicio:ini,fim:fim,prazoMeses:(CTEDIT&&CTEDIT.meses)||ctMeses(ct),kmInicial:km,semanal:semanal,caucao:caucao,multaDiaria:multaDia,multaRescisao:multaResc,acessorios:gi('ecAcess'),combustiveis:gi('ecComb')};
  var campos=_ctCamposMudaram(antes,depois);if(!campos.length){CTEDIT=null;closeSheet(2);toast('Nenhuma alteração feita');return}
  var agora=Date.now();
- ct.inicio=depois.inicio;ct.fim=depois.fim;ct.kmInicial=depois.kmInicial;
+ ct.inicio=depois.inicio;ct.fim=depois.fim;ct.prazoMeses=depois.prazoMeses;ct.kmInicial=depois.kmInicial;
  ct.semanal=depois.semanal;ct.caucao=depois.caucao;ct.multaDiaria=depois.multaDiaria;ct.multaRescisao=depois.multaRescisao;
  ct.cl34=_ctAtualizaCl34Semanal(ct.cl34,antes.semanal,depois.semanal);
  ct.acessorios=depois.acessorios;ct.combustiveis=depois.combustiveis;
@@ -5620,7 +5630,7 @@ function verContratoHtml(id){
   P('1.2.','O valor de referência de mercado do veículo para fins deste contrato é fixado em <b>R$ '+fmtBRL(c.valorRef)+' ('+esc(extenso(c.valorRef))+')</b>.')+
   BAR('CLÁUSULA SEGUNDA – DO PRAZO E DA RENOVAÇÃO')+
   P('2.1.','A locação terá início em '+dataLonga(ct.inicio)+' e término previsto para '+dataLonga(ct.fim)+'.')+
-  P('2.2.','O contrato poderá ser renovado automaticamente por igual período (3 meses), desde que haja interesse mútuo manifestado por escrito ou meio eletrônico (WhatsApp/E-mail) com antecedência mínima de 15 (quinze) dias, ocasião em que os valores poderão ser reajustados.')+
+  P('2.2.','O contrato poderá ser renovado automaticamente por igual período ('+ctMeses(ct)+' meses), desde que haja interesse mútuo manifestado por escrito ou meio eletrônico (WhatsApp/E-mail) com antecedência mínima de 15 (quinze) dias, ocasião em que os valores poderão ser reajustados.')+
   BAR('CLÁUSULA TERCEIRA – DO PREÇO E FORMA DE PAGAMENTO')+
   P('3.1.','O valor do aluguel semanal é de <b>R$ '+fmtBRL(ct.semanal)+' ('+esc(extenso(ct.semanal))+')</b>.')+
   P('3.2.','O pagamento deverá ser efetuado semanalmente, todas as Quartas-feiras até às 12:00h, mediante depósito ou transferência PIX para:')+
@@ -8300,7 +8310,8 @@ function vContrato(){
   '<div class="v100panel"><div class="v100panelHead"><div class="v100panelIcon">💰</div><div class="grow"><div class="v100panelTitle">Condições da locação</div><div class="v100panelSub">Valores, prazo, quilometragem e itens do veículo.</div></div></div>'+
    '<div class="grid2"><div><label>Semanal (R$)</label><input id="ncSemanal" inputmode="decimal" oninput="ncMultaDiaAuto();ncCl34Auto();ncResumo()"></div><div><label>Caução (R$)</label><input id="ncCaucao" inputmode="decimal" oninput="ncMultaAuto();ncResumo()"></div></div>'+
    '<div class="grid2"><div><label>Multa diária de atraso (R$)</label><input id="ncMultaDia" inputmode="decimal" value="115,00"></div><div><label>Multa de rescisão (R$)</label><input id="ncMultaResc" inputmode="decimal"></div></div>'+
-   '<div class="grid2"><div><label>Início</label><input type="date" id="ncIni" value="'+hoje()+'" onchange="document.getElementById(\'ncFim\').value=fimContratoQuarta(this.value);ncResumo()"></div><div><label>Fim (1ª quarta após 3 meses)</label><input type="date" id="ncFim" onchange="ncResumo()" value="'+fimContratoQuarta(hoje())+'"></div></div>'+
+   '<label>Prazo mínimo</label><div class="n3kits ctPrazo" id="ncPrazoSel">'+CT_PRAZOS.map(function(m){return '<button type="button" class="n3chip'+(m===3?' on':'')+'" data-m="'+m+'" onclick="ncPrazo('+m+')">'+m+' meses</button>'}).join('')+'</div><input type="hidden" id="ncPrazo" value="3">'+
+   '<div class="grid2"><div><label>Início</label><input type="date" id="ncIni" value="'+hoje()+'" onchange="document.getElementById(\'ncFim\').value=fimContratoQuarta(this.value,ncPrazoAtual());ncResumo()"></div><div><label>Fim (1ª quarta após <span class="ncPrazoN">3</span> meses)</label><input type="date" id="ncFim" onchange="ncResumo()" value="'+fimContratoQuarta(hoje())+'"></div></div>'+
    '<label>Quilometragem inicial</label><input id="ncKm" inputmode="numeric">'+
    '<label>Acessórios</label><input id="ncAcess" value="Estepe, triângulo, chave de roda, macaco">'+
    '<label>Combustíveis</label><input id="ncComb" placeholder="Etanol / GNV 16m³"></div>'+
@@ -8393,6 +8404,13 @@ function ecMultaDiaAuto(){
  var v=multaDiariaPorSemanal(s.value);
  d.value=v?fmtBRL(v):'';
 }
+function ncPrazoAtual(){var e=document.getElementById('ncPrazo');var m=parseInt(e&&e.value,10);return CT_PRAZOS.indexOf(m)>=0?m:3}
+/* escolhe o prazo mínimo: marca o chip, recalcula o fim (1ª quarta depois do prazo) e o texto do campo Fim */
+function ncPrazo(m,semFim){m=CT_PRAZOS.indexOf(+m)>=0?+m:3;var e=document.getElementById('ncPrazo');if(e)e.value=String(m);
+ document.querySelectorAll('#ncPrazoSel .n3chip').forEach(function(b){b.classList.toggle('on',+b.getAttribute('data-m')===m)});
+ document.querySelectorAll('.ncPrazoN').forEach(function(x){x.textContent=String(m)});
+ if(!semFim){var i=document.getElementById('ncIni'),f=document.getElementById('ncFim');if(i&&f&&i.value)f.value=fimContratoQuarta(i.value,m)}
+ try{ncResumo()}catch(x){}try{n3cInfo()}catch(x){}}
 function ncMultaAuto(){var v=document.getElementById('ncCaucao').value;document.getElementById('ncMultaResc').value=v}
 function ncResumo(){
  try{
@@ -8403,7 +8421,7 @@ function ncResumo(){
   var m34=g('ncTem34'),r34=m34==='parcelado'?'Parcelada':(m34==='nao'?'Sem antecipação':'À vista no ato');
   el.innerHTML='<div class="rline"><span class="rlab">Veículo</span><span class="rval">'+esc(c?tituloCarro(c):pk)+' · '+esc(fmtPlaca(pk))+'</span></div>'+
    '<div class="rline"><span class="rlab">Motorista</span><span class="rval">'+esc(g('ncNome'))+'</span></div>'+
-   '<div class="rline"><span class="rlab">Período</span><span class="rval">'+dataBR(g('ncIni'))+' → '+dataBR(g('ncFim'))+'</span></div>'+
+   '<div class="rline"><span class="rlab">Período</span><span class="rval">'+dataBR(g('ncIni'))+' → '+dataBR(g('ncFim'))+' · '+ncPrazoAtual()+' meses</span></div>'+
    '<div class="rline"><span class="rlab">Semanal</span><span class="rval">R$ '+esc(g('ncSemanal')||'?')+'</span></div>'+
    '<div class="rline"><span class="rlab">Caução</span><span class="rval">R$ '+esc(g('ncCaucao')||'?')+'</span></div>'+
    '<div class="rline"><span class="rlab">Semana antecipada</span><span class="rval">'+esc(r34)+'</span></div>';
@@ -8530,7 +8548,7 @@ function dadosContratoDoForm(){
    cnh:cnh,cnhVal:cnhVal,endereco:montaEndereco('nc'),cep:g('ncCep'),tel:g('ncTel')},
   semanal:parseBRL(g('ncSemanal')),caucao:parseBRL(g('ncCaucao')),
   multaDiaria:parseBRL(g('ncMultaDia'))||115,multaRescisao:parseBRL(g('ncMultaResc'))||parseBRL(g('ncCaucao')),
-  inicio:g('ncIni'),fim:g('ncFim'),kmInicial:parseInt(g('ncKm').replace(/\D/g,''),10)||0,
+  inicio:g('ncIni'),fim:g('ncFim'),prazoMeses:ncPrazoAtual(),kmInicial:parseInt(g('ncKm').replace(/\D/g,''),10)||0,
   pix:g('ncPixBanco')+' / '+g('ncPixFav')+' / '+pixChave,pixTipo:pixTipo,
   cl34:(document.getElementById('ncTem34').value==='nao')?'':g('ncCl34'),acessorios:g('ncAcess'),combustiveis:g('ncComb'),temDocx:false,temPdf:false
  });
@@ -8641,7 +8659,7 @@ function clausulasContrato(ct,carro){
    {p:'1.2. O valor de referência de mercado do veículo para fins deste contrato é fixado em '+moedaExtenso(carro.valorRef)+'.'}]},
   {h:'CLÁUSULA SEGUNDA – DO PRAZO E DA RENOVAÇÃO',itens:[
    {p:'2.1. A locação terá início em '+dataLonga(ct.inicio)+' e término previsto para '+dataLonga(ct.fim)+'.'},
-   {p:'2.2. O contrato poderá ser renovado automaticamente por igual período (3 meses), desde que haja interesse mútuo manifestado por escrito ou meio eletrônico (WhatsApp/E-mail) com antecedência mínima de 15 (quinze) dias, ocasião em que os valores poderão ser reajustados.'}]},
+   {p:'2.2. O contrato poderá ser renovado automaticamente por igual período ('+ctMeses(ct)+' meses), desde que haja interesse mútuo manifestado por escrito ou meio eletrônico (WhatsApp/E-mail) com antecedência mínima de 15 (quinze) dias, ocasião em que os valores poderão ser reajustados.'}]},
   {h:'CLÁUSULA TERCEIRA – DO PREÇO E FORMA DE PAGAMENTO',itens:c3},
   {h:'CLÁUSULA QUARTA – DA GARANTIA (CAUÇÃO)',itens:[
    {p:ct.caucaoTransferidaValor>0?('4.1. O crédito de '+moedaExtenso(ct.caucaoTransferidaValor)+' já entregue a título de CAUÇÃO no contrato anterior é transferido para este contrato, sem nova cobrança desse valor. Se a caução prevista neste novo contrato for diferente, eventual diferença deverá ser ajustada entre as partes.'):('4.1. O LOCATÁRIO entrega neste ato, a título de CAUÇÃO, a quantia de '+moedaExtenso(ct.caucao)+'.')},
@@ -8776,6 +8794,7 @@ function montarDocx(ct,carro){
   var loc=LOCADORES[ct.locadorId]||{nome:ct.locadorNome,cpf:'',rg:''},lt=ct.locatario;
   var x=TPL_DOC;
   x=x.split('Chave PIX (CPF):').join(pixTipoLabel(ct.pixTipo)+':');
+  x=x.split('por igual período (3 meses)').join('por igual período ('+ctMeses(ct)+' meses)');
   var miolo34='';
   if(ct.cl34){
    var cl=ct.cl34.replace(/^3\.4\.?\s*/,'').replace(/^Do Pagamento Antecipado:\s*/i,'');
@@ -9482,7 +9501,7 @@ function n3cMonta(){
  mv('n3cPessoa','ncRgNum','RG');mv('n3cPessoa','ncRgOrg','Órgão do RG');mv('n3cPessoa','ncCnh','CNH');mv('n3cPessoa','ncCnhVal','Validade da CNH');
  mv('n3cEnd','ncCep','CEP');mv('n3cEnd','ncRua','Rua','n3col');mv('n3cEnd','ncNum','Número');mv('n3cEnd','ncCompl','Complemento');mv('n3cEnd','ncBairro','Bairro');mv('n3cEnd','ncCidade','Cidade');mv('n3cEnd','ncUf','UF');
  mv('n3cCond','ncLocador','Locador');mv('n3cCond','ncSemanal','Semanal (R$)');mv('n3cCond','ncCaucao','Caução (R$)');mv('n3cCond','ncMultaDia','Multa por dia de atraso');mv('n3cCond','ncMultaResc','Multa de rescisão');
- mv('n3cCond','ncIni','Início');mv('n3cCond','ncFim','Fim <small>1ª quarta após 3 meses</small>');mv('n3cCond','ncKm','Km inicial');mv('n3cCond','ncComb','Combustíveis');mv('n3cCond','ncAcess','Acessórios','n3col');
+ mv('n3cCond','ncPrazoSel','Prazo mínimo','n3col');mv('n3cCond','ncIni','Início');mv('n3cCond','ncFim','Fim <small>1ª quarta após <span class="ncPrazoN">'+ncPrazoAtual()+'</span> meses</small>');mv('n3cCond','ncKm','Km inicial');mv('n3cCond','ncComb','Combustíveis');mv('n3cCond','ncAcess','Acessórios','n3col');
  var lab=document.getElementById('ncPixLabel');if(lab)lab.removeAttribute('id');
  mv('n3cPix','ncPixBanco','Banco');mv('n3cPix','ncPixFav','Favorecido');mv('n3cPix','ncPixTipo','Tipo da chave');
  var r=mv('n3cPix','ncPixChave','Chave PIX');if(r)r.firstChild.id='ncPixLabel';try{ncPixTipoChange(false)}catch(e){}
@@ -9571,7 +9590,7 @@ function n3cBuscaCep(d){
 function n3cInfo(){
  var g=function(id){return (document.getElementById(id)||{}).value||''};
  var ci=document.getElementById('n3cCnhInfo');
- if(ci){var v=g('ncCnhVal');ci.innerHTML=v&&v<hoje()?'<span class="n3alerta">⚠️ CNH vencida em '+dataBR(v)+'. Peça a CNH nova antes de assinar.</span>':(v&&v<fimContratoQuarta(hoje())?'<span class="n3alerta">A CNH vence em '+dataBR(v)+', antes do fim do contrato.</span>':'')}
+ if(ci){var v=g('ncCnhVal');ci.innerHTML=v&&v<hoje()?'<span class="n3alerta">⚠️ CNH vencida em '+dataBR(v)+'. Peça a CNH nova antes de assinar.</span>':(v&&v<(g('ncFim')||fimContratoQuarta(hoje(),ncPrazoAtual()))?'<span class="n3alerta">A CNH vence em '+dataBR(v)+', antes do fim do contrato.</span>':'')}
  var info=document.getElementById('n3cCondInfo'),ini=g('ncIni'),fim=g('ncFim');
  if(info){var t=[];if(ini&&fim&&fim>=ini){var d=Math.round((new Date(fim+'T12:00:00')-new Date(ini+'T12:00:00'))/864e5);t.push(Math.round(d/7)+' semanas · termina '+['domingo','segunda','terça','quarta','quinta','sexta','sábado'][new Date(fim+'T12:00:00').getDay()]+', '+dataBR(fim))}
   info.innerHTML=t.join(' · ')}
@@ -13841,11 +13860,11 @@ function n24FechaEtapa(c){
 function n24DiasTx(n){return n+' dia'+(n===1?'':'s')}
 function n24AntesTx(e){return e.antes.map(function(x){return esc(x.onde)+' '+x.dias+'d'}).join(' → ')}
 
-/* ---------- contratos renovando (renova sozinho a cada 3 meses: cláusula 2.2) ---------- */
+/* ---------- contratos renovando (renova sozinho por igual período: 3 meses, ou 6/9/12 se escolhido — cláusula 2.2) ---------- */
 function n24Renova(c){
  var ct=c&&c.contratoVigenteId&&S.contratos[c.contratoVigenteId];
  if(!ct||(ct.tipo||'locacao')!=='locacao'||ct.status==='encerrado'||!/^\d{4}-\d{2}-\d{2}$/.test(ct.fim||''))return null;
- var nx=ct.fim,h=hoje(),i=0;while(nx&&nx<h&&i<60){nx=fimContratoQuarta(nx);i++}
+ var nx=ct.fim,h=hoje(),i=0,pm=ctMeses(ct);while(nx&&nx<h&&i<60){nx=fimContratoQuarta(nx,pm);i++}
  if(!nx)return null;var d=diasEntre(h,nx);return {ct:ct,data:nx,dias:d,renovado:ct.fim<h};
 }
 
@@ -14176,7 +14195,7 @@ function n24DocsHtml(pk){
 
 /* ---------- v272: Contrato — há quanto tempo o motorista está com a gente e em qual contrato ele está ----------
    Mesmo motorista = mesmo CPF (ou, sem CPF, o mesmo nome). Conta todos os contratos de locação dele, em qualquer carro.
-   Cada contrato vale 3 meses e renova sozinho (cláusula 2.2): cada renovação conta como um contrato novo. */
+   Cada contrato vale o seu prazo (3 meses, ou 6/9/12) e renova sozinho por igual período (cláusula 2.2): cada renovação conta como um contrato novo. */
 function _n24ChaveMot(ct){var l=ct&&ct.locatario||{},cpf=String(l.cpf||'').replace(/\D/g,'');if(cpf.length>=11)return 'c'+cpf;var n=semAcento(String(l.nome||'')).toLowerCase().replace(/\s+/g,' ').trim();return n?'n'+n:''}
 function _n24Cpf(x){return String(x&&x.locatario&&x.locatario.cpf||'').replace(/\D/g,'')}
 function _n24Nm(x){return semAcento(String(x&&x.locatario&&x.locatario.nome||'')).toUpperCase().replace(/\s+/g,' ').trim()}
@@ -14190,7 +14209,7 @@ function n24Motorista(ct){
  Object.keys(S.contratos||{}).forEach(function(id){var x=S.contratos[id];if(!x||!_n24Mesmo(x,ct)||!/^\d{4}-\d{2}-\d{2}$/.test(x.inicio||'')||x.inicio>h)return;
   var tp=x.tipo||'locacao';if(tp!=='locacao'&&tp!=='venda')return;
   var fim=x.status==='encerrado'?(x.encerradoEm||x.fim||h):h;if(fim>h)fim=h;if(fim<x.inicio)fim=x.inicio;
-  var n=0;if(tp==='locacao'){n=1;var f=x.fim,i=0;while(/^\d{4}-\d{2}-\d{2}$/.test(f||'')&&f<fim&&i<80){f=fimContratoQuarta(f);n++;i++}}
+  var n=0;if(tp==='locacao'){n=1;var f=x.fim,i=0;while(/^\d{4}-\d{2}-\d{2}$/.test(f||'')&&f<fim&&i<80){f=fimContratoQuarta(f,ctMeses(x));n++;i++}}
   else if(x.status==='vigente'&&(!venda||x.inicio>venda.inicio))venda=x;
   cps.push({ini:x.inicio,fim:fim,n:n,carro:x.carro,id:id})});
  if(!cps.length)return null;
@@ -14222,7 +14241,7 @@ function n24MotHtml(ct){var m=n24Motorista(ct);if(!m)return '';
   (vd?'<div><b class="n24motV">Compra e venda</b><small>desde '+n24Dm(vd.inicio)+'</small></div>':'<div><b>'+m.contrato+'º</b><small>contrato</small></div>');
  x+='<p>'+esc(primNome(ct.locatario.nome))+' está com a gente desde '+n24Dm(m.desde)+(tempo?' ('+tempo+')':'')+'.';
  if(m.carros>1&&aqui)x+=' Neste carro ('+esc(_n24NomeCarro(ct.carro))+') desde '+n24Dm(aqui.atualIni)+'.';
- x+=(vd?n24LinhaVenda(m,vd):' Cada renovação de 3 meses conta como um contrato.')+(m.voltas>1?' Saiu e voltou '+(m.voltas-1)+' vez'+(m.voltas>2?'es':'')+' — os dias contam só o tempo com contrato.':'')+'</p>';
+ x+=(vd?n24LinhaVenda(m,vd):' Cada renovação conta como um contrato.')+(m.voltas>1?' Saiu e voltou '+(m.voltas-1)+' vez'+(m.voltas>2?'es':'')+' — os dias contam só o tempo com contrato.':'')+'</p>';
  if(ant.length)x+='<div class="n24motAnt"><small>'+(ant.length>1?'Carros anteriores':'Carro anterior')+'</small>'+ant.map(function(y){return '<span><b>'+esc(_n24NomeCarro(y.pk))+'</b><em>'+n24Dm(y.ini)+' → '+n24Dm(y.fim)+' · '+y.dias+' dia'+(y.dias===1?'':'s')+'</em></span>'}).join('')+'</div>';
  return x+'</div>';
 }
