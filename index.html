@@ -1706,7 +1706,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=350; var APP_DATE='12/12/2026';
+var APP_VER=351; var APP_DATE='12/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -4472,6 +4472,25 @@ function _pixPartesTransfer(ct){
  var a=String((ct&&ct.pix)||'').split('/'),b=(a.shift()||'').trim(),f=(a.shift()||'').trim(),k=a.join('/').trim();
  return {banco:b,fav:f,chave:k,tipo:pixTipoNorm(ct&&ct.pixTipo,k)};
 }
+/* v351 (Hudson 12/12): o PIX do contrato segue a FROTA do carro. Frota Hudson → o PIX dele (o do contrato mais
+   recente dos carros dele que não é o padrão Inter/Fabio); Frota Fábio → Inter/Fabio (chave do contrato mais recente).
+   Vem dos contratos já feitos, nunca do código (sem dado pessoal no código público). */
+function _pixEhFabio(pp){return /^inter$/i.test(String(pp.banco||'').trim())&&/^fabio$/i.test(semAcento(String(pp.fav||'')).trim())}
+function _pixFrotaDe(meu){
+ var cand=[];Object.keys(S.contratos||{}).forEach(function(id){var x=S.contratos[id];if(!x||x.tipo==='venda'||!x.pix)return;var c=S.carros&&S.carros[x.carro];if(!c||!!c.meuCarro!==!!meu)return;
+  var pp=_pixPartesTransfer(x);if(!pp.banco||!pp.fav||!pp.chave)return;
+  if(meu?_pixEhFabio(pp):!(_pixEhFabio(pp)&&(x.pixTipo||'cpf')==='cpf'))return;cand.push(x)});
+ cand.sort(function(a,b){return String(b.inicio||'').localeCompare(String(a.inicio||''))||((Number(b.criadoEm)||0)-(Number(a.criadoEm)||0))});
+ if(!cand.length)return null;var r=_pixPartesTransfer(cand[0]),d=String(r.chave||'').replace(/\D/g,'');
+ /* chave salva como "CPF" mas que é um celular (DDD + 9…) e não passa no dígito do CPF → é celular */
+ if(r.tipo==='cpf'&&/^\d{2}9\d{8}$/.test(d)&&typeof cnh7CpfOk==='function'&&!cnh7CpfOk(d))r.tipo='celular';
+ return r}
+/* troca de carro na mesma frota: o motorista continua pagando no mesmo PIX; mudou de frota: PIX da frota nova */
+function _pixParaCarro(pk,ctOrig){var c=S.carros&&S.carros[pk];if(!c)return null;
+ if(ctOrig&&ctOrig.pix){var co=S.carros[ctOrig.carro];if(co&&!!co.meuCarro===!!c.meuCarro)return _pixPartesTransfer(ctOrig)}
+ return _pixFrotaDe(c.meuCarro)}
+function _pixPoe(px){if(!px)return;var g=function(k){return document.getElementById(k)},b=g('ncPixBanco'),f=g('ncPixFav'),t=g('ncPixTipo'),k=g('ncPixChave');
+ if(b)b.value=px.banco;if(f)f.value=px.fav;if(t)t.value=px.tipo;if(k)k.value=fmtPixChave(px.chave,px.tipo);try{ncPixTipoChange(true)}catch(e){}}
 function _pixPreferidoTransfer(locadorId,ctOrig){
  if(ctOrig&&ctOrig.locadorId===locadorId&&ctOrig.pix)return _pixPartesTransfer(ctOrig);
  var cand=[];Object.keys(S.contratos||{}).forEach(function(id){var x=S.contratos[id];if(x&&x.tipo!=='venda'&&x.locadorId===locadorId&&x.pix)cand.push(x)});
@@ -4497,7 +4516,7 @@ function preencherContratoTransferido(){
  set('ncRua',end.rua);set('ncNum',end.num);set('ncCompl',end.compl);set('ncBairro',end.bairro);set('ncCidade',end.cidade||'São Gonçalo');set('ncUf',end.uf||'RJ');set('ncCep',showCEP(l.cep||''));set('ncTel',showTel(l.tel||''));
  if(ct.semanal)set('ncSemanal',fmtBRL(ct.semanal));if(ct.caucao)set('ncCaucao',fmtBRL(ct.caucao));if(ct.multaDiaria)set('ncMultaDia',fmtBRL(ct.multaDiaria));if(ct.multaRescisao)set('ncMultaResc',fmtBRL(ct.multaRescisao));
  set('ncIni',hoje());set('ncFim',fimContratoQuarta(hoje(),ctMeses(ct)));try{ncPrazo(ctMeses(ct),true)}catch(e){}
- var px=_pixPreferidoTransfer(dest.locadorId,ct);set('ncPixBanco',px.banco);set('ncPixFav',px.fav);set('ncPixTipo',px.tipo);set('ncPixChave',fmtPixChave(px.chave,px.tipo));ncPixTipoChange(true);
+ var px=_pixParaCarro(ctx.destPk,ct)||_pixPreferidoTransfer(dest.locadorId,ct);set('ncPixBanco',px.banco);set('ncPixFav',px.fav);set('ncPixTipo',px.tipo);set('ncPixChave',fmtPixChave(px.chave,px.tipo));ncPixTipoChange(true);
  NCPARC=[];var cl=String(ct.cl34||'').trim(),modo='nao';
  if(cl){var ps=_parcelasDeCl34(cl);if(/da seguinte forma/i.test(cl)&&ps.length){modo='parcelado';NCPARC=ps}else modo='avista'}
  set('ncTem34',modo);ncModo34();if(modo==='parcelado')ncParcDraw();else ncCl34Auto(true);
@@ -8380,10 +8399,10 @@ function ncPuxaCarro(){
  if(c.caucaoPadrao){document.getElementById('ncCaucao').value=fmtBRL(c.caucaoPadrao);ncMultaAuto()}
  document.getElementById('ncKm').value=km||'';
  document.getElementById('ncComb').value=c.combustivel||'';
- if(NCTRANSFER&&pk!==NCTRANSFER.fromPk){
-  var _cto=S.contratos[NCTRANSFER.fromCtId],_px=_pixPreferidoTransfer(c.locadorId,_cto);
-  var _b=document.getElementById('ncPixBanco'),_f=document.getElementById('ncPixFav'),_t=document.getElementById('ncPixTipo'),_k=document.getElementById('ncPixChave');
-  if(_b)_b.value=_px.banco;if(_f)_f.value=_px.fav;if(_t)_t.value=_px.tipo;if(_k)_k.value=fmtPixChave(_px.chave,_px.tipo);try{ncPixTipoChange(true)}catch(e){}
+ if(!NCTRANSFER||pk!==NCTRANSFER.fromPk){
+  /* v351: PIX pela frota do carro escolhido (na troca de carro, considera o contrato de origem) */
+  var _cto=NCTRANSFER?S.contratos[NCTRANSFER.fromCtId]:null;
+  _pixPoe(_pixParaCarro(pk,_cto)||(_cto?_pixPreferidoTransfer(c.locadorId,_cto):null));
  }
  ncCl34Auto();
  ncModo34();ncAtualizaSteps();
