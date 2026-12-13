@@ -1706,7 +1706,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=351; var APP_DATE='12/12/2026';
+var APP_VER=352; var APP_DATE='13/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -4514,7 +4514,7 @@ function preencherContratoTransferido(){
  var l=ct.locatario||{},rg=_rgTransferDados(l),end=separaEndereco(l.endereco||'');
  set('ncNome',l.nome||'');set('ncCpf',showCPF(l.cpf||''));set('ncRgNum',rg.num);set('ncRgOrg',rg.org);set('ncCnh',rg.cnh);set('ncCnhVal',rg.cnhVal);
  set('ncRua',end.rua);set('ncNum',end.num);set('ncCompl',end.compl);set('ncBairro',end.bairro);set('ncCidade',end.cidade||'São Gonçalo');set('ncUf',end.uf||'RJ');set('ncCep',showCEP(l.cep||''));set('ncTel',showTel(l.tel||''));
- if(ct.semanal)set('ncSemanal',fmtBRL(ct.semanal));if(ct.caucao)set('ncCaucao',fmtBRL(ct.caucao));if(ct.multaDiaria)set('ncMultaDia',fmtBRL(ct.multaDiaria));if(ct.multaRescisao)set('ncMultaResc',fmtBRL(ct.multaRescisao));
+ if(ct.semanal)set('ncSemanal',fmtBRL(ct.semanal));if(ct.caucao){set('ncCaucao',fmtBRL(ct.caucao));set('ncMultaResc',fmtBRL(ct.caucao))}else if(ct.multaRescisao)set('ncMultaResc',fmtBRL(ct.multaRescisao));if(ct.multaDiaria)set('ncMultaDia',fmtBRL(ct.multaDiaria));
  set('ncIni',hoje());set('ncFim',fimContratoQuarta(hoje(),ctMeses(ct)));try{ncPrazo(ctMeses(ct),true)}catch(e){}
  var px=_pixParaCarro(ctx.destPk,ct)||_pixPreferidoTransfer(dest.locadorId,ct);set('ncPixBanco',px.banco);set('ncPixFav',px.fav);set('ncPixTipo',px.tipo);set('ncPixChave',fmtPixChave(px.chave,px.tipo));ncPixTipoChange(true);
  NCPARC=[];var cl=String(ct.cl34||'').trim(),modo='nao';
@@ -4556,7 +4556,7 @@ function editarContratoVigente(id){
   '<div class="sub" style="margin:-2px 0 8px">Ao mudar o início ou o prazo, o fim vai automaticamente para a primeira quarta-feira depois do prazo. Se você alterar o fim manualmente, o Gestão respeita sua escolha.</div>'+
   '<label>Quilometragem inicial</label><input id="ecKm" inputmode="numeric" value="'+esc(String(ct.kmInicial||''))+'" placeholder="Ex.: 52310">'+
   '<div class="sect" style="margin-top:15px">Condições financeiras</div>'+
-  '<div class="grid2"><div><label>Valor semanal (R$)</label><input id="ecSemanal" inputmode="decimal" value="'+esc(fmtBRL(ct.semanal||0))+'" oninput="ecMultaDiaAuto()"></div><div><label>Caução (R$)</label><input id="ecCaucao" inputmode="decimal" value="'+esc(fmtBRL(ct.caucao||0))+'"></div></div>'+
+  '<div class="grid2"><div><label>Valor semanal (R$)</label><input id="ecSemanal" inputmode="decimal" value="'+esc(fmtBRL(ct.semanal||0))+'" oninput="ecMultaDiaAuto()"></div><div><label>Caução (R$)</label><input id="ecCaucao" inputmode="decimal" value="'+esc(fmtBRL(ct.caucao||0))+'" oninput="ecMultaAuto()"></div></div>'+
   '<div class="grid2"><div><label>Multa diária / juros de atraso (R$)</label><input id="ecMultaDia" inputmode="decimal" value="'+esc(fmtBRL(ct.multaDiaria||0))+'"></div><div><label>Quebra / rescisão (R$)</label><input id="ecMultaResc" inputmode="decimal" value="'+esc(fmtBRL(ct.multaRescisao||0))+'"></div></div>'+
   '<div class="sub" style="margin:-2px 0 8px">Esses valores atualizam o mesmo contrato e o Word corrigido. Não criam um novo contrato.</div>'+
   '<div class="sect" style="margin-top:15px">Dados do veículo no contrato</div>'+
@@ -8434,6 +8434,8 @@ function ncPrazo(m,semFim){m=CT_PRAZOS.indexOf(+m)>=0?+m:3;var e=document.getEle
  if(!semFim){var i=document.getElementById('ncIni'),f=document.getElementById('ncFim');if(i&&f&&i.value)f.value=fimContratoQuarta(i.value,m)}
  try{ncResumo()}catch(x){}try{n3cInfo()}catch(x){}}
 function ncMultaAuto(){var v=document.getElementById('ncCaucao').value;document.getElementById('ncMultaResc').value=v}
+/* v352: na correção do contrato a multa de rescisão também acompanha a caução (só quando a caução é mexida) */
+function ecMultaAuto(){var c=document.getElementById('ecCaucao'),m=document.getElementById('ecMultaResc');if(c&&m)m.value=c.value}
 function ncResumo(){
  try{
   var g=function(i){var e=document.getElementById(i);return e?e.value:''};
@@ -9552,7 +9554,7 @@ function n3cCompleta(){
  var pk=n3cPk();if(!pk)return;var set=function(id,v){var e=document.getElementById(id);if(e&&!String(e.value||'').trim()&&v)e.value=v};
  var ult=Object.keys(S.contratos||{}).map(function(k){return S.contratos[k]}).filter(function(x){return x&&x.carro===pk&&(x.tipo||'locacao')==='locacao'}).sort(function(a,b){return String(b.inicio||'').localeCompare(String(a.inicio||''))})[0];
  if(ult){if(ult.semanal>0){set('ncSemanal',fmtBRL(ult.semanal));try{ncMultaDiaAuto();ncCl34Auto(true)}catch(e){}}
-  if(ult.caucao>0){set('ncCaucao',fmtBRL(ult.caucao));var mr=document.getElementById('ncMultaResc');if(mr&&!mr.value)mr.value=fmtBRL(ult.multaRescisao||ult.caucao)}
+  if(ult.caucao>0){set('ncCaucao',fmtBRL(ult.caucao));var mr=document.getElementById('ncMultaResc'),cc=document.getElementById('ncCaucao');if(mr&&!mr.value&&cc)mr.value=cc.value}
   set('ncComb',ult.combustiveis||'')}
 }
 function n3cDesenhaCarro(){
@@ -15413,7 +15415,10 @@ var PIX_CFG={sel:'input[inputmode="decimal"]'};
  function poe(el,nv){if(el.value===nv)return;el.value=nv;try{el.setSelectionRange(nv.length,nv.length)}catch(e){}}
  function normaliza(el){var v=el.value;if(!v||!/\d/.test(v))return;var c=centavos(v);if(c==null)return;var neg=podeNeg(el)&&/^\s*-/.test(v);poe(el,(neg?'-':'')+fmt(String(c)))}
  /* ao entrar no campo: mostra o valor completo (antes do app reagir ao foco) */
- document.addEventListener('focus',function(e){var el=e.target;if(eh(el))normaliza(el)},true);
+ document.addEventListener('focus',function(e){var el=e.target;if(eh(el)){normaliza(el);setTimeout(function(){if(document.activeElement===el)fim(el)},0)}},true);
+ /* v352: o cursor fica sempre no fim, como no PIX do banco — tocar no meio do número não faz o dígito entrar no lugar errado */
+ function fim(el){try{var n=el.value.length;if(el.selectionStart!==n||el.selectionEnd!==n)el.setSelectionRange(n,n)}catch(e){}}
+ document.addEventListener('click',function(e){var el=e.target;if(eh(el)){fim(el);setTimeout(function(){if(document.activeElement===el)fim(el)},0)}},true);
  document.addEventListener('input',function(e){var el=e.target;if(!eh(el))return;var v=el.value,neg=podeNeg(el)&&((v.match(/-/g)||[]).length%2===1);
   if(e.inputType==='insertFromPaste'||e.inputType==='insertReplacementText'){var c=centavos(v);poe(el,c==null?'':(neg?'-':'')+fmt(String(c)));return}
   var dg=v.replace(/\D/g,'').replace(/^0+/,'');if(dg.length>11)dg=dg.slice(0,11);
