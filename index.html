@@ -1700,7 +1700,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=366; var APP_DATE='23/12/2026';
+var APP_VER=367; var APP_DATE='23/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -17740,7 +17740,7 @@ function poe(pai,ids){if(!pai)return;var t=pai.querySelector('.g4tot');if(!t){t=
 function barras(){var cr=(TAB===1&&E('n3m'))||(TAB===2&&E('n3c'));R.classList.toggle('g4cria',!!cr);
  if(E('n3mNav')){poe(E('n3mNav'),['mTotG','mTotP','mTotM']);var b=E('n3mNav').querySelector('.btn.ok');if(b&&b.textContent!=='Salvar')b.textContent='Salvar'}
  var d=document.querySelector('.e3dock');if(d){poe(d,['edTotG','edTotP','edTotM']);var s=d.querySelector('.g2dockMain');if(s&&s.textContent!=='Salvar')s.textContent='Salvar'}
- [['n3Pecas','n3Novo','n'],['edPecas','e3Novo','e']].forEach(function(x){var el=E(x[0]),a=el&&el.querySelector('.n3itAdd');if(!a||el.querySelector('.g4add'))return;a.classList.add('g4some');a.insertAdjacentHTML('beforebegin','<div class="g4add"><button type="button" onclick="'+x[1]+'(\'p\')">'+MAIS+'Peça</button><button type="button" onclick="g4Nota(\''+x[2]+'\')">'+NOTA+'Ler nota</button></div>')})}
+ [['n3Pecas','n3Novo','n'],['edPecas','e3Novo','e']].forEach(function(x){var el=E(x[0]),a=el&&el.querySelector('.n3itAdd');if(!a||el.querySelector('.g4add'))return;a.classList.add('g4some');a.insertAdjacentHTML('beforebegin','<div class="g4add"><button type="button" onclick="'+x[1]+'(\'p\')">'+MAIS+'Peça</button><button type="button" onclick="g4Nota(\''+x[2]+'\')">'+NOTA+'Ler nota</button>'+(window.g3Bt?g3Bt(x[2]):'')+'</div>')})}
 var oGF=window.gxForms;window.gxForms=function(){var r=oGF&&oGF.apply(this,arguments);try{barras();avisaGar()}catch(e){}return r};
 ['n3DesenhaItens','e3Desenha','n3Passo','mTotais','edTotais'].forEach(function(f){var o=window[f];if(typeof o!=='function')return;window[f]=function(){var r=o.apply(this,arguments);try{barras()}catch(e){}return r}});
 /* "Quem pagou" acompanha o motorista assim que o carro é escolhido (antes dizia "sem motorista" até mexer em algo) */
@@ -17836,6 +17836,61 @@ window.g4Nota=function(t){if(!cnh7IaChave()){tela('<h3>Falta a chave da IA</h3><
 function ler(t,fs){N={t:t};var eu=N;tela('<h3>Lendo a nota…</h3><p>Costuma levar alguns segundos.</p><div class="ld"><i></i></div><button class="bt s" onclick="g4NFecha()">Cancelar</button>');
  Promise.all(fs.map(imagem)).then(function(c){return cnh7IaChama(c.concat([{type:'text',text:pedido()}]),{sistema:SIS,json:true,maxTok:2500})}).then(function(r){if(N!==eu)return;N.r=monta(r.tx,r.stop);desenha()}).catch(function(e){if(N!==eu)return;tela('<h3>Não deu para ler</h3><p>'+esc(String(e&&e.message||'tente outra foto'))+'. Nada foi alterado.</p><button class="bt" onclick="g4NFecha()">Fechar</button>')})}
 window.g4Ler=ler;
+try{if(S)render()}catch(e){}
+})();
+</script>
+<style id="g367">
+#g3D{position:fixed;inset:0;z-index:99980;background:#07080A;animation:g3e .22s ease-out}@keyframes g3e{from{opacity:0}to{opacity:1}}
+#g3D .es{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font:500 16px var(--sf);color:rgba(242,243,244,.7)}#g3D .es button{min-height:48px;padding:0 24px;border:0;border-radius:99px;background:rgba(255,255,255,.1);color:#F2F3F4;font:600 16px var(--sf)}
+:root:is(#z#z#z,html) body .g2kmL.g3{position:relative;padding-right:142px!important;min-height:78px;align-content:center;align-items:baseline}
+.g3Fi{position:absolute;right:-4px;top:50%;transform:translateY(-50%);width:134px;height:84px;padding:0;border:0;background:none;transition:transform .25s}.g3Fi:active{transform:translateY(-50%) scale(.95)}.g3Fi img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:right center;filter:drop-shadow(0 8px 10px rgba(0,0,0,.5))}
+.g3Fi b,:root:is(#z#z#z,html) body .g3Fi b{position:absolute;right:2px;bottom:-4px;font:700 13px/1 var(--sf)!important;letter-spacing:0!important;color:#0B0C0E!important;background:#F2F3F4;border-radius:99px;padding:5px 9px}
+@media(max-width:374px){:root:is(#z#z#z,html) body .g2kmL.g3{padding-right:112px!important}.g3Fi{width:108px;height:70px}}
+.g4add button.g3b{flex:0 0 auto;padding:0 15px;gap:7px}@media(max-width:374px){.g4add button.g3b{padding:0 11px}.g4add{gap:6px;padding-left:10px;padding-right:10px}}
+@media(prefers-reduced-motion:reduce){#g3D{animation:none}}
+</style>
+<script id="g367js">
+/* ===== v367: carro em 3D, na ficha e na manutenção =====
+   O 3D mora na pasta 3d/ e só é baixado quando alguém abre. Ele lê as manutenções deste aparelho e não grava nada:
+   o que é marcado nele vira linha no formulário de sempre, e quem grava é o mesmo Salvar. */
+(function(){
+var E=function(i){return document.getElementById(i)},CUBO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg>';
+/* qual carro 3D serve para este cadastro; sem modelo, o botão não aparece */
+function modelo(c){if(!c)return '';var s=' '+semAcento((c.modeloCRLV||'')+' '+(c.nome||''))+' ',m=semAcento(c.motor||''),v16=/16v|sce/.test(m+s),l=(m.match(/\d\.\d/)||s.match(/\d\.\d/)||[''])[0],tem=function(r){return r.test(s)};
+ if(tem(/siena/))return l==='1.6'||v16?'gsiena':'gsiena14';if(tem(/logan/))return v16&&l!=='1.0'?'logansce':'logan';if(tem(/sandero|stepway/))return l==='1.0'?'sandero10':'sandero';
+ if(tem(/argo/))return 'argo';if(tem(/cronos/))return 'cronos';if(tem(/mobi/))return 'mobi';if(tem(/\buno\b/))return 'uno';if(tem(/onix/))return 'onix';if(tem(/cobalt/))return l==='1.8'||tem(/\b18m\b/)?'cobalt18':'cobalt';
+ if(tem(/\bka\b/))return 'ka';if(tem(/versa/))return 'versa';if(tem(/voyage/))return 'voyage';if(tem(/\bpolo\b/))return 'polo';return ''}
+var CO=[['branc','#DADDE0','branca'],['prat','#A9ADB3','prata'],['cinz','#595E65','cinza'],['pret','#0C0D0F','preta'],['vermelh','#8E1418'],['azul','#1F3F73'],['verde','#23442F'],['bege','#B9AC93'],['marrom','#4A3428'],['amarel','#D9A520'],['laranja','#C4551B']];
+function cor(c){var s=semAcento(c.cor||'');return CO.filter(function(x){return s.indexOf(x[0])>=0})[0]||CO[1]}
+function carro(pk){var c=S.carros[pk],km=Number(c.kmUltima)||0;return {m:modelo(c),nome:nomeTela(c),sub:fmtPlaca(c.placa||pk)+(km>0?', '+fmtKm(km)+' km':''),cor:cor(c)[1],km:km,oleo:Number(c.proxOleoKm)||0,gnv:temGnv(c)?1:0,placa:fmtPlaca(c.placa||pk).replace(/[^A-Z0-9]/gi,'')}}
+function fecha(){var x=E('g3D');if(x)x.remove();window._g3=null}
+/* abre: modo 'ver' ou 'lan'; onde: '' ficha, 'n' manutenção nova, 'e' editar */
+var nv=0;window.g3Abre=function(pk,modo,onde){var c=S.carros[pk];if(!c||!modelo(c)){toast('Este carro ainda não tem 3D');return}if(E('g3D'))return;try{document.activeElement&&document.activeElement.blur()}catch(e){}
+ var h=document.createElement('div');h.id='g3D';h.setAttribute('role','dialog');h.setAttribute('aria-label','Carro em 3D');h.innerHTML='<div class="es"><span>Abrindo o carro…</span><button type="button">Voltar</button></div>';document.body.appendChild(h);h.querySelector('button').onclick=fecha;
+ import('./3d/painel.js?v='+APP_VER+(nv?'&n='+nv:'')).then(function(M){if(!h.isConnected)return;var r=h.attachShadow({mode:'open'});return M.abre({raiz:r,S:S,pk:pk,hoje:hoje(),num:parseBRL,temAlt:function(x){return modelo(x)==='sandero10'},carro:carro(pk),modo:modo,sai:fecha,pronto:function(x){window._g3=x},coloca:function(P,B,fim){coloca(pk,onde||'',P,B,fim)}})}).catch(function(e){nv++;try{console.error(e)}catch(_){}if(h.isConnected&&!h.shadowRoot)h.querySelector('span').textContent='Precisa de internet para abrir pela primeira vez.'})};
+/* leva para o formulário; nada é gravado aqui */
+function poe(ed,P,B){ed?e3Fecha():n3Fecha();var p=ed?EP:MP,b=ed?EB:MB;P.forEach(function(x){p.push({valor:x.valor?fmtBRL(x.valor):'',desc:x.desc,loja:x.loja,data:'',pendenteFinanceiro:false})});B.forEach(function(x){b.push({titulo:x.titulo,nome:x.nome,valor:x.valor?fmtBRL(x.valor):'',servicos:x.servicos.join('\n'),dataIni:'',dataFim:'',pendenteFinanceiro:false})});
+ if(ed)e3Desenha();else{n3DesenhaItens();mRasc()}var n=P.length+B.length,f=P.some(function(x){return !x.valor||!x.loja})||B.some(function(x){return !x.nome||!x.valor});toast(n+(n===1?' item colocado. ':' itens colocados. ')+(f?'Complete':'Confira')+' e salve');setTimeout(function(){var x=E(ed?'edPecas':'n3Pecas');try{x&&x.scrollIntoView({block:'center'})}catch(e){}},60)}
+function coloca(pk,onde,P,B,fim){
+ if(onde==='e'){fim();poe(true,P,B);return}
+ if(onde==='n'){if(N3.pk!==pk){toast('O carro da manutenção mudou');return}fim();poe(false,P,B);return}
+ /* veio da ficha: abre a manutenção nova deste carro, que começa do zero como sempre. Se havia uma sendo preenchida, soma nela (mesmo carro) ou pergunta */
+ var cs=function(){try{closeSheet(2);closeSheet()}catch(e){}},tem=TAB===1&&E('n3m')&&(MP.some(n3Tem.p)||MB.some(n3Tem.b));
+ if(tem&&N3.pk===pk){cs();fim();poe(false,P,B);return}
+ if(tem&&!confirm('Você estava preenchendo uma manutenção'+(S.carros[N3.pk]?' do '+nomeTela(S.carros[N3.pk])+' '+fmtPlaca(N3.pk):'')+' e ainda não salvou. Descartar ela e começar a deste carro?'))return;
+ cs();go(1);setTimeout(function(){n3Escolher(pk);fim();poe(false,P,B)},150)}
+window.g3Form=function(t){var pk=t==='e'?(S.manutencoes[_edMid]||{}).carro:N3.pk;if(!pk||!S.carros[pk]){toast('Escolha o carro primeiro');return}g3Abre(pk,'lan',t)};
+window.g3Bt=function(t){var pk=t==='e'?(S.manutencoes[_edMid]||{}).carro:N3.pk;if(pk&&S.carros[pk]&&!modelo(S.carros[pk]))return '';return '<button type="button" class="g3b" aria-label="Marcar no carro em 3D" onclick="g3Form(\''+t+'\')">'+CUBO+'3D</button>'};
+/* trocou o carro no formulário: o botão some se o modelo ainda não tem 3D */
+['n3Escolher','n3DesenhaCarro'].forEach(function(f){var o=window[f];if(typeof o==='function')window[f]=function(){var r=o.apply(this,arguments);try{var b=document.querySelector('#n3Pecas .g3b'),c=S.carros[N3.pk];if(b)b.style.display=c&&!modelo(c)?'none':''}catch(e){}return r}});
+/* ficha: o carro ao lado do km */
+function naFicha(pk){var c=S.carros[pk],m=modelo(c),l=document.querySelector('#sheetBody .g2kmL');if(!m||!l||l.querySelector('.g3Fi'))return;var k=cor(c)[2];l.classList.add('g3');l.insertAdjacentHTML('beforeend','<button type="button" class="g3Fi" aria-label="Ver o carro em 3D" onclick="event.stopPropagation();g3Abre(\''+pk+'\',\'ver\')"><img alt="" width="134" height="84" src="3d/f/'+m+'-'+(k||'prata')+'.webp?r=1"><b>3D</b></button>');var im=l.querySelector('.g3Fi img');if(!k)im.style.filter='grayscale(1)';im.onerror=function(){im.remove()};guarda()}
+var oF=window.ficha;window.ficha=ficha=function(pk){var r=oF.apply(this,arguments);try{naFicha(pk)}catch(e){}return r};
+/* deixa o 3D guardado no aparelho com calma, para abrir rápido e sem internet (uns 300 KB, uma vez por versão) */
+var foi=0;function guarda(){if(foi)return;foi=1;try{if(!navigator.serviceWorker||!navigator.serviceWorker.controller||localStorage.getItem('g3_v')===String(APP_VER))return;setTimeout(function(){Promise.all(['painel.js?v='+APP_VER,'carro3.js?v='+APP_VER,'three.module.min.js?r=170'].map(function(f){return fetch('./3d/'+f).then(function(r){if(!r.ok)throw 0;return r.blob()})})).then(function(){try{localStorage.setItem('g3_v',String(APP_VER))}catch(e){}}).catch(function(){foi=0})},2500)}catch(e){}}
+/* com o 3D aberto o app não se atualiza sozinho */
+var oSR=window.safeToReload;window.safeToReload=safeToReload=function(){return E('g3D')?false:oSR.apply(this,arguments)};
+window.g3Modelo=modelo;
 try{if(S)render()}catch(e){}
 })();
 </script>
