@@ -1700,7 +1700,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=364; var APP_DATE='23/12/2026';
+var APP_VER=365; var APP_DATE='23/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -2318,8 +2318,9 @@ function _roboAtrasoDe(pk){
  return {pk:pk,ped:ped,txt:'📸 '+_nomeCurto(c.motorista)+' NÃO mandou a foto do painel (pedido '+quando+via+lemb+') — cobrar'};
 }
 function _roboAtrasados(){if(!ROBO||!S)return [];return Object.keys(S.carros).map(_roboAtrasoDe).filter(Boolean)}
+function _icoCam(){return window.gxIco?gxIco('cam'):'📸'}
 function _roboBadge(){var b=document.getElementById('hbRobo');if(!b)return;var n=_roboAtrasados().length;
- b.innerHTML=n?'📸<span style="position:absolute;top:-4px;right:-4px;background:#c0392b;color:#fff;border-radius:9px;font-size:11px;line-height:16px;min-width:16px;padding:0 3px;font-weight:700">'+n+'</span>':'📸';
+ b.innerHTML=n?_icoCam()+'<span style="position:absolute;top:-4px;right:-4px;background:#c0392b;color:#fff;border-radius:9px;font-size:11px;line-height:16px;min-width:16px;padding:0 3px;font-weight:700">'+n+'</span>':_icoCam();
  b.title=n?n+' motorista(s) sem responder hoje':'Robô do km'}
 function _roboAlertas(c){
  var a=[];if(!ROBO||!S)return a;
@@ -17024,7 +17025,6 @@ function gxPend(){
  if(nPar){var ET=[['oficina','Na oficina','r','consertando',ofi],['casa','Em casa','y','esperando resolver',casa],['pronto','Prontos','gr','só falta motorista',pro]];
   if(!GXE||!ET.filter(function(e){return e[0]===GXE})[0][4].length)GXE=(ET.filter(function(e){return e[4].length})[0])[0];
   h+='<section class="gxBloco"><h2>Parados</h2><p>o caminho de cada carro até voltar a rodar</p><div class="gxCam" role="tablist">'+ET.map(function(e,i){return (i?'<span class="gxSeta" aria-hidden="true">›</span>':'')+'<button role="tab" aria-selected="'+(GXE===e[0])+'" class="gxEt'+(GXE===e[0]?' on':'')+(e[4].length?'':' vaz')+'" onclick="GXE=\''+e[0]+'\';render()"><b>'+e[4].length+'</b><span><span class="gxDot '+e[2]+'"></span>'+e[1]+'</span><small>'+e[3]+'</small></button>'}).join('')+'</div>';
-  if(GXE==='oficina'&&window.g4MecBar)h+=g4MecBar(ofi);
   var lst=ET.filter(function(e){return e[0]===GXE})[0][4].slice();
   if(GXE==='pronto')lst.sort(function(a,b){return n24DiasParado(b)-n24DiasParado(a)});else lst.sort(function(a,b){return g2OficinaDias(b)-g2OficinaDias(a)});
   h+=lst.map(function(c,i){var pk=n4Pk(c),al=n4Al(c),ab=pdAbertas(pk),ft=pdFeitasPeriodo(pk).length,tot=ab.length+ft,dt=pdDetran(pk),et=n24Etapa(c),d,sub,ac;
@@ -17751,15 +17751,6 @@ var oS=window.openSheet;window.openSheet=openSheet=function(h,w){var r=oS.apply(
 var cem=function(v){return fmtKm(Math.round(v/100)*100)};
 window.g4Prov=function(cs){var o=[];cs.forEach(function(c){try{var pk=normPlaca(c.placa);if(_g2Al(c).some(function(a){return a.n==='red'&&_g2Cat(a.t)==='oleo'}))return;var r=_roboRisco(pk);if(r.fo!==null&&r.fo<=-100&&r.dias!==null&&r.kmDia)o.push({c:c,pk:pk,r:r})}catch(e){}});return o.sort(function(a,b){return a.r.fo-b.r.fo})};
 window.g4ProvHtml=function(l){return '<div class="gxG"><span class="gxDot r"></span>Óleo que já deve ter vencido · '+l.length+'</div><div class="gxBox">'+l.map(function(x){return '<div class="gxRow" onclick="n24Carro(\''+x.pk+'\')">'+plateHtml(x.c.placa)+'<div class="g"><div class="t">'+esc(n4Nome(x.c))+'</div><div class="s">'+esc(primNome(_condutor(x.c)))+'</div><small class="n4al"><span class="n4r">Deve ter passado uns '+cem(-x.r.fo)+' km</span></small><div class="s">última foto há '+x.r.dias+(x.r.dias===1?' dia':' dias')+', roda '+fmtKm(x.r.kmDia)+' km por dia</div></div><button class="n4cobrar gxPill" onclick="event.stopPropagation();kmwPedir(\''+x.pk+'\')">Pedir foto</button></div>'}).join('')+'</div>'};
-/* ---------- COBRAR O MECÂNICO: uma mensagem com todos os carros que estão com ele ---------- */
-function mecs(){var g={};Object.keys(S.carros).forEach(function(pk){var c=S.carros[pk];if(!c.oficinaDesde||n24EmCasa(c)||c.status==='pessoal')return;var n=String(c.oficinaOnde||'').trim();if(!n)return;var k=semAcento(n).toLowerCase();(g[k]=g[k]||{n:n,cs:[]}).cs.push(pk)});return g}
-window.g4MecBar=function(ofi){var g=mecs(),ks={};ofi.forEach(function(c){var k=semAcento(String(c.oficinaOnde||'').trim()).toLowerCase();if(k&&g[k])ks[k]=1});ks=Object.keys(ks).sort(function(a,b){return g[b].cs.length-g[a].cs.length});if(!ks.length)return '';
- return '<div class="gxHoje" style="margin:12px 0 2px">'+ks.map(function(k){return '<button onclick="g4Mec(\''+k.replace(/[^a-z0-9 ]/g,'')+'\')"><span class="gxDot w"></span>Cobrar <b>'+esc(g[k].n)+'</b> · '+g[k].cs.length+(g[k].cs.length===1?' carro':' carros')+'</button>'}).join('')+'</div>'};
-function mecTexto(x){return _saudacao().replace(/^./,function(a){return a.toUpperCase()})+', '+x.n+'! Os carros que estão com você:\n\n'+x.cs.map(function(pk){var c=S.carros[pk],e=n24Etapa(c),d=e.antes.length?e.dias:g2OficinaDias(c),ab=pdAbertas(pk);return {d:d,t:'*'+n4Nome(c)+' · '+fmtPlaca(c.placa)+'* (há '+d+(d===1?' dia':' dias')+')\n'+(ab.length?ab.map(function(a){return '• '+a.txt}).join('\n'):'• me diz o que falta')}}).sort(function(a,b){return b.d-a.d}).map(function(a){return a.t}).join('\n\n')+'\n\nComo está cada um e qual a previsão de ficar pronto?'}
-window.g4Mec=function(k){var g=mecs(),x=null;Object.keys(g).forEach(function(q){if(q.replace(/[^a-z0-9 ]/g,'')===k)x=g[q]});if(!x)return;window._g4mt=mecTexto(x);
- openSheet('<div class="gxT">Cobrar '+esc(x.n)+'</div><div class="gxS">uma mensagem só, com tudo que está com ele</div><div class="g4msg">'+esc(window._g4mt).replace(/\*([^*]+)\*/g,'<b>$1</b>')+'</div><button class="btn ok g4pri" onclick="g4Zap()">Abrir no WhatsApp</button><button class="btn sec g4sec" onclick="copiar(_g4mt)">Copiar</button>',2)};
-if(typeof window.copiar!=='function')window.copiar=function(t){navigator.clipboard.writeText(t).then(function(){toast('Copiado')},function(){toast('Não consegui copiar')})};
-window.g4Zap=function(){var q='send?text='+encodeURIComponent(window._g4mt||''),s=false,f=function(){if(document.hidden)s=true};document.addEventListener('visibilitychange',f);setTimeout(function(){document.removeEventListener('visibilitychange',f);if(!s&&!document.hidden)location.href='whatsapp://'+q},1500);location.href='whatsapp-smb://'+q};
 /* ---------- GARANTIA: lê o "GARANTIA ATÉ 25 DE NOVEMBRO DE 2027" que vocês já escrevem ---------- */
 var MESN='janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro'.split(' ');
 function garData(t){var s=semAcento(String(t||'')).toLowerCase(),i=s.indexOf('garantia');if(i<0)return '';s=s.slice(i);var m=s.match(/(\d{1,2})\s*(?:de\s+)?(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s*(?:de\s+)?(20\d\d)/),a,b,c;
