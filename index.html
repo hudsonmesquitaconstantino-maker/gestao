@@ -1700,7 +1700,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=370; var APP_DATE='23/12/2026';
+var APP_VER=371; var APP_DATE='23/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -11139,9 +11139,12 @@ function cnh7Card(){
   h+='<div class="cnh7top">'+thumb+'<div class="cnh7tx"><b>CNH anexada</b><small>'+(CNH7.lendo?esc(CNH7.msg||'Lendo…'):(d?'Vai ficar guardada neste contrato':'Não consegui ler — preencha abaixo'))+'</small></div><button class="n3mini" onclick="cnh7Escolher()">Trocar</button></div>';
   if(CNH7.lendo)h+='<div class="cnh7bar"><i></i></div>';
   if(d&&!CNH7.lendo){
-   var L=[['Nome',d.nome+((d._nomeMrz||d.nomeCortado||d.nomeConfira)?' ⚠️':'')],['CPF',d.cpf?showCPF(d.cpf):''],['RG',d.rg?(d.rg+(d.rgOrg?' · '+d.rgOrg:'')):''],['Nº da CNH',d.cnh],['Validade',d.validade?dataBR(d.validade):''],['Nascimento',d.nasc?dataBR(d.nasc):'']].concat(d.cat?[['Categoria',d.cat]]:[]);
-   h+='<div class="cnh7lido">'+L.map(function(x){return '<div><span>'+x[0]+'</span><b>'+(x[1]?esc(x[1]):'<em>não li</em>')+'</b></div>'}).join('')+'</div>';
-   if(d.avisos&&d.avisos.length)h+='<div class="n3info n3alertaBox">'+d.avisos.map(esc).join('<br>')+'</div>';
+   var L=[['Nome',d.nome+((d._nomeMrz||d.nomeCortado||d.nomeConfira)?' ⚠️':'')],['CPF',d.cpf?showCPF(d.cpf):''],['RG',d.rg?(d.rg+(d.rgOrg?' · '+d.rgOrg:'')):'',d.rgDuvida&&d.rgTalvez?'confirme abaixo':''],['Nº da CNH',d.cnh],['Validade',d.validade?dataBR(d.validade):''],['Nascimento',d.nasc?dataBR(d.nasc):'']].concat(d.cat?[['Categoria',d.cat]]:[]);
+   h+='<div class="cnh7lido">'+L.map(function(x){return '<div><span>'+x[0]+'</span><b>'+(x[1]?esc(x[1]):'<em>'+(x[2]||'não li')+'</em>')+'</b></div>'}).join('')+'</div>';
+   var tv=d.rgDuvida&&d.rgTalvez,av=(d.avisos||[]).filter(function(x){return !(tv&&/ler o RG/.test(x))});
+   if(av.length)h+='<div class="n3info n3alertaBox">'+av.map(esc).join('<br>')+'</div>';
+   if(tv&&d.rgOutro)h+='<div class="n3info n3alertaBox cnh7rg dois"><span>Li o RG de dois jeitos. Toque no que está na CNH:</span><button type="button" class="n3mini" onclick="cnh7UsaRg(1)">'+esc(d.rgOutro.v)+'</button><button type="button" class="n3mini" onclick="cnh7UsaRg()">'+esc(tv.v)+'</button></div>';
+   else if(tv)h+='<div class="n3info n3alertaBox cnh7rg"><span>Li o RG <b>'+esc(tv.v+(tv.org?' · '+tv.org:''))+'</b>, mas sem certeza. Olhe na CNH.</span><button type="button" class="n3mini" onclick="cnh7UsaRg()">Está certo</button></div>';
    if(d.validade&&d.validade<hoje())h+='<div class="n3info n3alertaBox">⚠️ A validade que eu li ('+dataBR(d.validade)+') já passou. Confira na CNH: se estiver vencida mesmo, peça a nova antes de assinar.</div>';
    if(CNH7.antigo)h+='<div class="cnh7nota">✓ Já foi motorista: endereço e telefone vieram do último contrato de '+esc(CNH7.antigo)+'.</div>';
    h+='<div class="cnh7nota">'+(d._ia?'🤖 Lida pela IA (Claude). ':'')+'Confira os campos abaixo com a foto antes de gerar.</div>';
@@ -11215,19 +11218,19 @@ function cnh7IaChave(){try{return String(localStorage.getItem('gestao_iaKey')||'
 function cnh7IaUso(){try{var u=JSON.parse(localStorage.getItem('gestao_iaUso')||'{}');return u&&u.ym===hoje().slice(0,7)?u:{ym:hoje().slice(0,7),n:0,usd:0}}catch(e){return {ym:hoje().slice(0,7),n:0,usd:0}}}
 function cnh7IaConta(modelo,usage){try{var u=cnh7IaUso(),pr=CNH7_IA_PRECO[modelo]||[1,5];u.n=(u.n||0)+1;
  u.usd=(Number(u.usd)||0)+((Number(usage&&usage.input_tokens)||0)*pr[0]+(Number(usage&&usage.output_tokens)||0)*pr[1])/1e6;localStorage.setItem('gestao_iaUso',JSON.stringify(u))}catch(e){}}
-var CNH7_IA_PROMPT='Leia a CNH (Carteira Nacional de Habilitação do Brasil) desta imagem/PDF. Pode ser foto torta, de lado ou de cabeça para baixo, com fundo bagunçado; CNH antiga de papel (aberta, com frente e verso juntos), CNH nova (de 2022 em diante) ou CNH Digital do gov.br.\n'+
+var CNH7_IA_PROMPT='Leia a CNH (Carteira Nacional de Habilitação do Brasil) desta imagem/PDF. Se vierem várias imagens, são partes da MESMA CNH (frente, verso, faixa de baixo ou a foto inteira): junte tudo em um JSON só. Pode ser foto torta, de lado ou de cabeça para baixo, com fundo bagunçado; CNH antiga de papel (aberta, com frente e verso juntos), CNH nova (de 2022 em diante) ou CNH Digital do gov.br.\n'+
  'Responda SOMENTE com um JSON, sem nenhum texto antes ou depois, exatamente com estas chaves:\n'+
  '{"nome":"","cpf":"","rg":"","rg_orgao":"","rg_uf":"","registro":"","validade":"","nascimento":"","categoria":"","giro":0,"duvidas":[]}\n'+
  'Regras:\n'+
  '- nome: campo "2 e 1 NOME E SOBRENOME" — o nome completo do motorista, em maiúsculas. NÃO é a filiação (pai/mãe), nem a assinatura, nem o nome do presidente do Detran.\n'+
  '- cpf: campo "4d CPF" — só os 11 números.\n'+
- '- rg: campo "4c DOC. IDENTIDADE / ÓRG. EMISSOR / UF" — só o número do documento. Ex.: "123456789DETRANRJ" vira rg "123456789", rg_orgao "DETRAN", rg_uf "RJ".\n'+
+ '- rg: campo "4c DOC. IDENTIDADE / ÓRG. EMISSOR / UF" — só o número do documento. Ex.: "123456789DETRANRJ" ou "123456789 DETRAN RJ" vira rg "123456789", rg_orgao "DETRAN", rg_uf "RJ". Na identidade nova o número do documento é igual ao CPF: isso é normal, transcreva do mesmo jeito.\n'+
  '- registro: campo "5 Nº REGISTRO" — 11 números (às vezes impresso em vermelho). NÃO use o número impresso na vertical na lateral, nem os números do verso (perto de "ASSINATURA DO EMISSOR", nem o código do estado tipo "RJ123456789"), nem o CPF.\n'+
  '- validade: campo "4b VALIDADE", no formato dd/mm/aaaa.\n'+
  '- nascimento: campo "3 DATA, LOCAL E UF DE NASCIMENTO" — só a data, dd/mm/aaaa.\n'+
  '- categoria: campo "9 CAT HAB" (ex.: B, AB, D, AD).\n'+
  '- giro: quantos graus a imagem precisa girar no sentido horário para o texto da CNH ficar em pé: 0, 90, 180 ou 270.\n'+
- '- duvidas: lista com os nomes das chaves que você não conseguiu ler com certeza (ex.: ["rg"]). Campo ilegível fica "" e entra na lista. Nunca invente nem chute números ou letras.';
+ '- duvidas: lista com os nomes das chaves que você não conseguiu ler com certeza (ex.: ["rg"]). Texto impresso e nítido não é dúvida. Se deu para ler, mas sem certeza, escreva o que leu e ponha a chave na lista. Campo ilegível fica "" e entra na lista. Nunca invente nem chute números ou letras.';
 function cnh7IaFetch(chave,modelo,content,maxTok,extra){
  var corpo={model:modelo,max_tokens:maxTok||500,messages:[{role:'user',content:content}]};if(extra)Object.keys(extra).forEach(function(k){corpo[k]=extra[k]});
  var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){try{ctl&&ctl.abort()}catch(e){}},45000);
@@ -11275,7 +11278,7 @@ function cnh7IaResultado(txt,stop){
  var cpf=dig(j.cpf);if(cpf.length===11){if(tem('cpf'))o.cpf=cpf;else o.cpfDuvida=cpf}
  var reg=dig(j.registro);if(reg.length===11){if(tem('registro'))o.cnh=reg;else o.cnhDuvida=reg}else if(reg)o.cnhDuvida=reg;
  var rg=String(j.rg||'').toUpperCase().replace(/[^0-9A-Z]/g,''),org=String(j.rg_orgao||'').toUpperCase().replace(/[^A-Z]/g,''),uf=String(j.rg_uf||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,2);
- if(rg&&tem('rg'))o.rgs=[{v:rg,org:org?(org+(uf?'/'+uf:'')):''}];else o.rgDuvida=true;
+ var rgL=rg?{v:rg,org:org?(org+(uf?'/'+uf:'')):''}:null;if(rgL&&tem('rg'))o.rgs=[rgL];else{o.rgDuvida=true;if(rgL)o.rgTalvez=rgL}
  var val=_iaData(j.validade),nas=_iaData(j.nascimento),hj=hoje(),ano=+hj.slice(0,4);
  if(val&&+val.slice(0,4)>=ano-6&&+val.slice(0,4)<=ano+12&&tem('validade'))o.validade=val;
  if(nas&&+nas.slice(0,4)>=ano-100&&+nas.slice(0,4)<=ano-17&&tem('nascimento'))o.nasc=nas;
@@ -11283,24 +11286,49 @@ function cnh7IaResultado(txt,stop){
  var g=Number(j.giro)||0;o._giro=[90,180,270].indexOf(g)>=0?g:0;
  cnh7Avisos(o);
  return o}
+/* v371 (Hudson 23/12): a CNH digital em PDF é uma folha A4 com a CNH pequena num canto e um QR code enorme. A folha inteira
+   chegava encolhida na IA e o RG virava "não li". Agora vão as FOTOS da CNH que estão dentro do PDF, em tamanho grande.
+   Em foto/print, vai também o recorte do cartão ampliado. Se não der para separar, vai como antes. */
+function cnh7IaFoto(fonte,q){
+ var w=fonte.naturalWidth||fonte.width,h=fonte.naturalHeight||fonte.height,e=Math.min(1.7,1560/Math.max(w,h)),cv=document.createElement('canvas');
+ cv.width=Math.max(1,Math.round(w*e));cv.height=Math.max(1,Math.round(h*e));var x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.imageSmoothingQuality='high';x.drawImage(fonte,0,0,cv.width,cv.height);
+ return {type:'image',source:{type:'base64',media_type:'image/jpeg',data:cv.toDataURL('image/jpeg',q||0.9).split(',')[1]}}}
+function cnh7IaBlocos(doc){
+ var ehPdf=/pdf/i.test(doc.mime),inteiro=ehPdf?{type:'document',source:{type:'base64',media_type:'application/pdf',data:doc.b64}}:
+  {type:'image',source:{type:'base64',media_type:'image/jpeg',data:doc.b64}};
+ var p=ehPdf?garantirPdfjs().then(function(){return pdfjsLib.getDocument({data:b64ToU8(doc.b64)}).promise}).then(function(pdf){return pdf.getPage(1)}).then(cnh7ImgsPdf).then(function(cs){return cs.length?cs.slice(0,3).map(function(c){return cnh7IaFoto(c)}):[inteiro]}):
+  (doc.im?Promise.resolve(doc.im):cnh7Img(doc.b64,doc.mime)).then(function(im){var rs=[];try{rs=n29Recortes(im)}catch(e){}return rs.slice(0,2).map(function(c){return cnh7IaFoto(c)}).concat([inteiro])});
+ return new Promise(function(ok){var tm=setTimeout(function(){ok([inteiro])},12000);p.then(function(bl){clearTimeout(tm);ok(bl)},function(){clearTimeout(tm);ok([inteiro])})})}
 function cnh7LerIA(doc,status){
  if(status)status('Lendo a CNH com a IA…');
- var bloco=/pdf/i.test(doc.mime)?{type:'document',source:{type:'base64',media_type:'application/pdf',data:doc.b64}}:
-  {type:'image',source:{type:'base64',media_type:'image/jpeg',data:doc.b64}};
- return cnh7IaChama([bloco,{type:'text',text:CNH7_IA_PROMPT}],{maxTok:1500,json:true,sistema:CNH7_IA_SISTEMA}).then(function(r){
+ return cnh7IaBlocos(doc).then(function(bl){
+  return cnh7IaChama(bl.concat([{type:'text',text:CNH7_IA_PROMPT}]),{maxTok:1500,json:true,sistema:CNH7_IA_SISTEMA})}).then(function(r){
   var o=cnh7IaResultado(r.tx,r.stop);o._modelo=r.modelo;return o})}
+/* RG não tem dígito para conferir. Se a IA ficou em dúvida, o leitor do aparelho (grátis) desempata:
+   entra quando os dois leem o mesmo número, ou quando o aparelho lê 2 vezes igual e a IA não leu nada.
+   Se não baterem, o número lido aparece para o Hudson confirmar com um toque — nunca entra sozinho. */
+function cnh7RgDesempata(ia,oc){
+ if(!ia.rgDuvida||!oc)return;var k=function(v){return String(v||'').toUpperCase().replace(/[^0-9A-Z]/g,'').replace(/^0+/,'')},tv=ia.rgTalvez,
+  igual=tv&&(oc.rgs||[]).filter(function(x){return k(x.v)===k(tv.v)})[0],certo=igual||(!tv&&oc.rgOk&&oc.rg?{v:oc.rg,org:oc.rgOrg}:null);
+ if(certo){ia.rgs=[{v:certo.v,org:(tv&&tv.org)||certo.org||oc.rgOrg||''}];ia.rgDuvida=false;delete ia.rgTalvez}
+ else if(!tv&&oc.rgs&&oc.rgs[0])ia.rgTalvez={v:oc.rgs[0].v,org:oc.rgs[0].org||oc.rgOrg||''};
+ else if(tv&&oc.rgOk&&oc.rg)ia.rgOutro={v:oc.rg,org:oc.rgOrg||tv.org||''}}
+window.cnh7UsaRg=function(n){var d=CNH7.dados,g=d&&(n?d.rgOutro:d.rgTalvez);if(!g)return;d.rgs=[g];d.rgDuvida=false;delete d.rgTalvez;delete d.rgOutro;cnh7Avisos(d);
+ [['ncRgNum',d.rg],['ncRgOrg',d.rgOrg]].forEach(function(z){var e=document.getElementById(z[0]);if(!e||!z[1])return;e.value=z[1];e.classList.remove('ocrConfira');try{e.dispatchEvent(new Event('input',{bubbles:true}))}catch(x){}});
+ cnh7Desenha();toast('RG colocado no contrato')};
 /* IA primeiro; se faltar CPF ou nº da CNH conferidos, o leitor antigo só COMPLEMENTA esses números (que têm dígito) */
 (function(){var o=window.cnh7Ler;if(typeof o!=='function'||o._ia)return;
  var w=function(doc,status){var self=this,args=arguments;
   if(!cnh7IaChave()||!doc||!doc.b64)return o.apply(self,args);
   return cnh7LerIA(doc,status).then(function(ia){
-   if(ia.cpf&&ia.cnh)return ia;
-   if(status)status('Conferindo os números pelo leitor do aparelho…');
+   if(ia.cpf&&ia.cnh&&!(status&&ia.rgDuvida))return ia;
+   if(status)status(ia.cpf&&ia.cnh?'Conferindo o RG pelo leitor do aparelho…':'Conferindo os números pelo leitor do aparelho…');
    return o.apply(self,args).then(function(oc){
     if(oc&&!ia.cpf&&oc.cpf&&cnh7CpfOk(oc.cpf)){ia.cpf=oc.cpf;delete ia.cpfDuvida}
     if(oc&&!ia.cnh&&oc.cnh&&cnh7RegOk(oc.cnh)){ia.cnh=oc.cnh;delete ia.cnhDuvida}
     if(oc&&!ia.validade&&oc.validade)ia.validade=oc.validade;
     if(oc&&!ia.nasc&&oc.nasc)ia.nasc=oc.nasc;
+    cnh7RgDesempata(ia,oc);
     cnh7Avisos(ia);
     return ia},function(){return ia})},
   function(e){try{toast('🤖 '+e.message+' — lendo pelo leitor do aparelho')}catch(x){}return o.apply(self,args)})};
@@ -18022,6 +18050,11 @@ html.teclado{--shT:calc(env(safe-area-inset-top,0px) + 8px)}
 /* com o teclado aberto sobra pouca tela: a barra rola junto em vez de ficar presa */
 html.teclado:root:is(#z#z#z,html) body #n3c .gxCtBar{position:relative!important;top:0!important}
 html.teclado #n3c:has(.gxCtBar) .n3passo{scroll-margin-top:64px}
+</style>
+<style id="g371Css">
+/* ===== v371 (Hudson 23/12): RG lido com dúvida aparece para confirmar com um toque; aviso da CNH arredondado ===== */
+:root:is(#z#z#z,html) body #n3c .cnh7 .n3alertaBox{margin:0 0 12px!important;border:0!important;border-radius:14px}
+.cnh7rg{display:flex;align-items:center;gap:12px}.cnh7rg>span{flex:1;min-width:0}.cnh7rg.dois{flex-wrap:wrap}.cnh7rg.dois>span{flex:1 0 100%}.cnh7rg.dois>button{flex:1;text-align:center;justify-content:center}
 </style>
 
 </body>
