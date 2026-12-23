@@ -1,4 +1,4 @@
-/* gestao — Service Worker v159
+/* gestao — Service Worker v160
    Abre SEMPRE da cópia guardada no aparelho (na hora, com ou sem internet) e, por trás, pergunta ao site se mudou.
    A pergunta é só o cabeçalho (ETag, ~1 KB); o app inteiro só é baixado quando existe versão nova.
    Quem troca a tela para a versão nova é a página (checkUpdate), quando não há nada sendo digitado. */
@@ -19,8 +19,8 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await 
 self.addEventListener('message',e=>{if(!e.data||e.data.t!=='confere'||!e.ports[0])return;const p=e.ports[0];e.waitUntil(confere().then(v=>p.postMessage({v}),()=>p.postMessage({erro:1})))});
 async function doSite(req){const r=await fetch(req,{cache:'no-store'});try{if(r.ok)await guarda(r.clone())}catch(x){}return r}
 self.addEventListener('fetch',e=>{const req=e.request;if(req.method!=='GET')return;const u=new URL(req.url);
- /* bibliotecas do Firebase: endereço com versão fixa, nunca muda; ficam guardadas para o app abrir sem internet */
- if(u.origin==='https://www.gstatic.com'&&u.pathname.startsWith('/firebasejs/9.23.0/')){e.respondWith((async()=>{const c=await caches.open(LIBS),h=await c.match(u.href);if(h)return h;const r=await fetch(u.href,{mode:'cors',credentials:'omit'});if(r.ok)await c.put(u.href,r.clone());return r})());return}
+ /* bibliotecas do Firebase e do PDF: endereço com versão fixa, nunca muda; ficam guardadas para o app abrir e montar o contrato sem internet */
+ if((u.origin==='https://www.gstatic.com'&&u.pathname.startsWith('/firebasejs/9.23.0/'))||(u.origin==='https://cdnjs.cloudflare.com'&&/^\/ajax\/libs\/(jspdf\/2\.5\.1|pdf\.js\/3\.11\.174)\//.test(u.pathname))){e.respondWith((async()=>{const c=await caches.open(LIBS),h=await c.match(u.href);if(h)return h;const r=await fetch(u.href,{mode:'cors',credentials:'omit'});if(r.ok)await c.put(u.href,r.clone());return r})());return}
  /* carro 3D: o endereço leva a versão, então a cópia guardada nunca fica velha. Entrou a nova, sai a antiga do mesmo arquivo. */
  if(u.origin===self.location.origin&&u.pathname.startsWith(RAIZ+'3d/')){e.respondWith((async()=>{const c=await caches.open(D3),h=await c.match(u.href);if(h)return h;
    try{const r=await fetch(u.href);if(r.ok){await c.put(u.href,r.clone());for(const k of await c.keys())if(k.url!==u.href&&new URL(k.url).pathname===u.pathname)await c.delete(k)}return r}catch(x){const v=await c.match(u.href,{ignoreSearch:true});if(v)return v;throw x}})());return}
