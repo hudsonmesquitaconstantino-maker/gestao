@@ -594,7 +594,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
   </div>
   <section id="dList"></section>
  </div>
-  <footer>Dados salvos na nuvem (mesma chave do Gestão) e neste aparelho. Abre igual no computador e no iPhone.<br>Valores-base do CTB (art. 258): leve R$ 88,38 · média R$ 130,16 · grave R$ 195,23 · gravíssima R$ 293,47 (algumas têm multiplicador).<br><span style="opacity:.6">Multas e Débitos v13</span></footer>
+  <footer>Dados salvos na nuvem (mesma chave do Gestão) e neste aparelho. Abre igual no computador e no iPhone.<br>Valores-base do CTB (art. 258): leve R$ 88,38 · média R$ 130,16 · grave R$ 195,23 · gravíssima R$ 293,47 (algumas têm multiplicador).</footer>
 </main>
 <div class="mc" id="mc" hidden><div class="mcIn"></div></div>
 
@@ -603,7 +603,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <div id="toast" role="status"></div>
 
 <script>
-const APP_VER = 56;
+const APP_VER = 57;
 const SEED = ``; /* v40: a lista inicial (Renavam, CPF, placas e multas) saiu do código — tudo já está na nuvem */
 
 const KEY = 'guimas_multas_v1';
@@ -859,13 +859,25 @@ async function conectar(chave){
   GAREF.on('value', sa => { GAPAG = sa.val() || {}; sincronizarComGestao(); }, () => {});
   REF.on('value', snap => aoReceber(snap.val()), err => { setSync('err'); toast('Nuvem recusou a leitura: ' + err.message); });
 }
+/* v57: a atualização da nuvem entra DENTRO dos carros e multas que já estão na tela (antes trocava por cópias,
+   e o que era salvo numa janela aberta naquele instante ia para a cópia velha e se perdia) */
+function mesmosObjetos(novos){
+  const V = new Map(S.veiculos.map(v => [v.id, v]));
+  const poe = (o, n) => { for(const q in o) if(!(q in n)) delete o[q]; return Object.assign(o, n); };
+  return novos.map(n => {
+    const o = V.get(n.id); if(!o) return n;
+    const F = new Map(itensDe(o).map(m => [m.id, m]));
+    ['multas','pagas','debitos'].forEach(k => { n[k] = (n[k] || []).map(x => F.has(x.id) ? poe(F.get(x.id), x) : x); });
+    return poe(o, n);
+  });
+}
 function aoReceber(r){
   recebeuNuvem = true;
   const rem = doRemoto(r);
   if(!rem){ if(S.veiculos.length) agendarEnvio(0); else setSync('ok'); return; }
   const m = mesclarEstado(estadoLocal(), rem);
   const mudouLocal = canon(m) !== canon(estadoLocal());
-  S.veiculos = m.veiculos; S.tomb = m.tomb; S.tombV = m.tombV; S.saidas = m.saidas;
+  S.veiculos = mesmosObjetos(m.veiculos); S.tomb = m.tomb; S.tombV = m.tombV; S.saidas = m.saidas;
   gravarLocal(); fotografar();
   if(mudouLocal){ if(digitandoNaLista() || digitandoEm('#dList')) renderPendente = true; else render(); }
   if(canon(m) !== canon(rem)) agendarEnvio(); else setSync('ok');
@@ -927,7 +939,9 @@ function textoResumo(){
 }
 
 /* ---------- renderização ---------- */
-const confHoje = v => v.conferido === isoHoje();
+/* v57 · a consulta é toda segunda: o conferido vale até domingo */
+const segundaSem = () => { const d = new Date(isoHoje() + 'T12:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const confHoje = v => !!v.conferido && v.conferido >= segundaSem();
 const copiadoHoje = v => v.copiadoEm === isoHoje();
 /* v56: a busca aceita as palavras em qualquer ordem ("logan 2019" acha "Logan Branco 2019") e também o motorista */
 const buscaTxt = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -993,7 +1007,7 @@ function cardHTML(v){
     <div class="head" data-act="toggle">
       <div class="plate"><i>BRASIL</i><b>${esc(v.placa || '—')}</b></div>
       <div><div class="nm">${esc(v.nome)}</div>
-        <div class="sub">${ordem==='final' && finalPlaca(v.placa) < 10 ? `<span class="tg fin">Final ${finalPlaca(v.placa)}</span>` : ''}<span class="tg ${v.frota}">${v.frota==='hudson' ? 'Frota Hudson' : 'Frota Fábio'}</span>${motoristaTag(v)}${ok ? '<span class="tg ok">✓ conferido hoje</span>' : ''}${!v.doc ? '<span class="tg hudson">falta CPF/CNPJ</span>' : ''}</div></div>
+        <div class="sub">${ordem==='final' && finalPlaca(v.placa) < 10 ? `<span class="tg fin">Final ${finalPlaca(v.placa)}</span>` : ''}<span class="tg ${v.frota}">${v.frota==='hudson' ? 'Frota Hudson' : 'Frota Fábio'}</span>${motoristaTag(v)}${ok ? '<span class="tg ok">✓ conferido</span>' : ''}${!v.doc ? '<span class="tg hudson">falta CPF/CNPJ</span>' : ''}</div></div>
       ${numsHTML(v)}
       <span class="chev" aria-hidden="true">›</span>
     </div>
@@ -1314,9 +1328,10 @@ function abrirNovaMulta(){
 function nmForm(v){
   if(!v) return;
   const c = modal(`<h2>Adicionar multa</h2>
-    <div class="nmCar"><div class="plate"><i>BRASIL</i><b>${esc(v.placa||'—')}</b></div><div><b>${esc(v.nome)}</b><div class="hint">${esc(v.motorista||'')}${v.multas.length?' · '+v.multas.length+' em aberto':''}</div></div></div>
+    <div class="nmCar"><div class="plate"><i>BRASIL</i><b>${esc(v.placa||'—')}</b></div><div><b>${esc(v.nome)}</b><div class="hint">${v.multas.length ? v.multas.length+' em aberto' : 'nenhuma em aberto'}</div></div></div>
     <label class="nmF"><span>Data da multa</span><input type="date" id="nmData" max="${isoHoje()}"></label>
     <label class="nmF"><span>Valor (R$)</span><input id="nmValor" inputmode="decimal" placeholder="opcional"></label>
+    <div class="muCh" id="nmCh">${ATALHOS.map(([n,val]) => `<button type="button" data-v="${val}">${n} ${num2(val)}</button>`).join('')}</div>
     <label class="nmF"><span>Obrigatória para o documento</span><input type="checkbox" id="nmObr"></label>
     <label class="nmF"><span>Motorista / observação</span><input id="nmObs" style="text-align:right;border:1px solid var(--line);border-radius:10px;min-height:42px;padding:0 10px;font-size:16px;max-width:60%" placeholder="opcional"></label>
     <div class="hint" id="nmMotHint" style="text-align:right;margin:-4px 2px 4px;color:var(--green,#178A4A);font-weight:600"></div>
@@ -1337,6 +1352,7 @@ function nmForm(v){
   $('#nmObs', c).addEventListener('input', e => { e.target.dataset.auto = ''; $('#nmMotHint', c).textContent = ''; });
   $('#nmOk', c).onclick = () => { if(salvar()) fechar(); };
   $('#nmMais', c).onclick = () => { if(salvar()){ $('#nmData', c).value=''; $('#nmValor', c).value=''; $('#nmObs', c).value=''; $('#nmObs', c).dataset.auto=''; $('#nmMotHint', c).textContent=''; $('#nmObr', c).checked=false; $('#nmData', c).focus(); } };
+  $('#nmCh', c).onclick = e => { const b = e.target.closest('button'); if(!b) return; $('#nmValor', c).value = num2(+b.dataset.v); $$('#nmCh button', c).forEach(x => x.classList.toggle('on', x === b)); };
   $('#nmVolta', c).onclick = () => abrirNovaMulta();
 }
 $('#btnNovaMulta').addEventListener('click', abrirNovaMulta);
@@ -1404,7 +1420,7 @@ $('#list').addEventListener('change', e => {
   else m.obs = t.value.trim();
   const jaConf = confHoje(v); v.conferido = isoHoje();
   save(); card.querySelector('.nums').outerHTML = numsHTML(v); renderStats(); renderConsulta();
-  if(!jaConf){ const sub = card.querySelector('.sub'); if(sub && !sub.querySelector('.tg.ok')) sub.insertAdjacentHTML('beforeend', '<span class="tg ok">✓ conferido hoje</span>'); const cb = card.querySelector('.conf'); if(cb){ cb.classList.add('on'); cb.textContent = '✓ Conferido'; } card.classList.add('ok'); }
+  if(!jaConf){ const sub = card.querySelector('.sub'); if(sub && !sub.querySelector('.tg.ok')) sub.insertAdjacentHTML('beforeend', '<span class="tg ok">✓ conferido</span>'); const cb = card.querySelector('.conf'); if(cb){ cb.classList.add('on'); cb.textContent = '✓ Conferido'; } card.classList.add('ok'); }
 });
 $('#list').addEventListener('focusout', () => setTimeout(() => { if(renderPendente && !digitandoNaLista()){ renderPendente = false; render(); } }, 150));
 $('#list').addEventListener('focusin', e => { if(e.target.matches('[data-act=valor]')) ultimoValorInput = e.target; });
@@ -1947,7 +1963,7 @@ function previsaoAno(Y){
       }
       (v.debitos || []).filter(d => d.tipo === 'outro' && +d.ano === Y && !d.pagoEm).forEach(d => soma('outro', d.valor == null ? null : d.valor, false));
     }
-    v.multas.forEach(m => soma('multas', m.valor == null ? null : m.valor, false));
+    v.multas.filter(m => m.obrig).forEach(m => soma('multas', m.valor == null ? null : m.valor, false));   /* v57: só multa obrigatória entra no documento */
   });
   const total = Object.values(L).reduce((a, o) => a + o.v, 0);
   return {L, total, refVist, refRet};
@@ -1968,7 +1984,7 @@ function previsaoHTML(){
     ['Reteste GNV', L.reteste, ['cilindro','cilindros']],
     ['Outros débitos', L.outro, ['débito','débitos']],
     [`Atrasados de antes de ${Y}`, L.atras, ['carro','carros']],
-    ['Multas em aberto', L.multas, ['multa','multas']]
+    ['Multas obrigatórias', L.multas, ['multa','multas']]
   ].filter(x => x[1].n);
   if(!linhas.length) return `<div class="st prev"><div class="k">Previsão para os documentos de ${Y}</div><div class="n">${money(0)}</div><div class="d">nada a pagar</div></div>`;
   return `<div class="st prev"><div class="k">Previsão para os documentos de ${Y}</div><div class="n">${money(P.total)}</div>
@@ -3135,6 +3151,7 @@ window.numsHTML=numsHTML=function(v){var t=tot(v);
 function contagens(){var F={todos:function(){return true},com:function(v){return v.multas.length>0},pend:function(v){return !confHoje(v)},hudson:function(v){return v.frota==='hudson'},fabio:function(v){return v.frota!=='hudson'}};
  [].forEach.call(document.querySelectorAll('#filtros .fchip'),function(b){var k=b.dataset.f,fn=F[k];if(!fn)return;var n=S.veiculos.filter(fn).length,x=b.querySelector('b');if(!x){x=document.createElement('b');b.appendChild(x)}x.textContent=n})}
 /* quem estava com o carro no dia de cada multa (contratos do Gestão, só leitura) */
+window.mxQuem=function(v,m){return quem(v,m)};window.MXI=I;window.mxAnel=anel;
 function quem(v,m){var r=motoristaNaData(v,m.data);if(!r)return {k:'~sem',nm:'Sem contrato no Gestão',full:'',t:'sem'};
  if(r.parado){/* antes do 1º contrato desse carro no Gestão não dá para saber quem estava: não chama de parado */
   var pk=normPlaca(v.placa),ini=Object.values(GCONT||{}).filter(function(c){return c&&normPlaca(c.carro)===pk&&c.inicio}).map(function(c){return c.inicio}).sort()[0];
@@ -3231,5 +3248,164 @@ try{topo();vista();render()}catch(e){}
  document.addEventListener('input',function(e){if(e.target&&(e.target.id==='q'||e.target.id==='dq')){setTimeout(sobe,40);setTimeout(sobe,260)}});
 })();
 </script>
+<style id="mu57css">
+/* ===== v57 (Hudson 23/12/2026): consulta por semana, linha limpa, documentos por data ===== */
+html.mx.muFim #list .car:not(.open) .tg.ok,html.mx #list .car:not(.open) .sub .tg.ok{display:none!important}html.mx.muFim #list .car.ok:not(.open)::before,html.mx.muFim #list .car.ok:not(.open)::after{display:none!important}
+.mxHero .mxFrota{margin:14px 2px 6px}
+.mxTiles.n1{grid-template-columns:1fr}.mxTiles.n2{grid-template-columns:1fr 1fr}
+#mxVis,#mxMot{display:none!important}
+/* janela alta não entra embaixo do relógio nem da barra do iPhone */
+html.mx:not(.teclado) dialog[open]{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 20px)!important;top:env(safe-area-inset-top,0px)!important;bottom:env(safe-area-inset-bottom,0px)!important;margin:auto!important}
+html.mx .car.open .sub .tg.ok{display:none!important}
+/* consulta feita: uma linha */
+.muFeita{display:flex;align-items:center;gap:12px;width:100%}.muFeita>i{width:38px;height:38px;border-radius:50%;background:rgba(142,209,170,.16);color:var(--ok);display:grid;place-items:center;flex:none}.muFeita>i svg{width:20px;height:20px}.muFeita .g{flex:1;min-width:0}.muFeita b{display:block;font:650 16px/1.25 var(--disp)}.muFeita small{display:block;font-size:13px;color:var(--tx2);margin-top:2px}
+.muB{border:1px solid var(--bord);background:var(--card2);color:var(--tx);font:600 14px/1 var(--disp);border-radius:20px;min-height:40px;padding:0 15px;cursor:pointer;white-space:nowrap}.muB.p{background:var(--tx);color:#0A0B0D;border-color:var(--tx)}.muB.v{background:rgba(142,209,170,.14);border-color:rgba(142,209,170,.45);color:var(--ok)}.muB:disabled{opacity:.4}
+.muSec{display:flex;justify-content:space-between;align-items:baseline;margin:18px 4px 8px;font:650 17px/1.2 var(--disp);color:var(--tx)}.muSec span{font:600 14px/1 var(--disp);color:var(--tx2);font-variant-numeric:tabular-nums}
+/* linha da multa na página do carro */
+.muF{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.06);padding:12px 2px;color:var(--tx);text-align:left;cursor:pointer;font-family:var(--disp)}.muF:last-child{border-bottom:0}
+.muF .g{flex:1;min-width:0}.muF .g b{display:block;font:650 15.5px/1.2 var(--disp);font-variant-numeric:tabular-nums}.muF .g small{display:block;font-size:13px;color:var(--tx2);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.muF .g small em{font-style:normal;color:var(--ok);font-weight:600}.muF .g small em.o{color:var(--warn)}
+.muF .v{font:650 15.5px/1 var(--disp);font-variant-numeric:tabular-nums;white-space:nowrap}.muF>svg{width:15px;height:15px;color:var(--tx3);flex:none}
+.muAdd{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:10px 0 0;border:0;border-radius:24px;background:var(--tx);color:#0A0B0D;font:650 15.5px/1 var(--disp);cursor:pointer}.muAdd svg{width:18px;height:18px}
+/* janela da multa e do motorista */
+.muH{margin:2px 0 14px;font-size:14px;color:var(--tx2);line-height:1.45}.muH b{color:var(--tx);font-weight:600}
+.muV{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}.muV span{font-size:15px;color:var(--tx)}
+:root.mx:is(#mxA,html) body:is(#mxB,body) .dlg-in .muV input{width:150px!important;max-width:150px!important;height:48px!important;text-align:right!important;font:650 18px/1 var(--disp)!important;border-radius:14px!important;padding:0 12px!important;margin:0!important}
+.muCh{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:0 -4px 12px;padding:0 4px}.muCh::-webkit-scrollbar{display:none}.muCh button{flex:none;border:1px solid var(--bord);background:var(--card2);color:var(--tx);border-radius:18px;min-height:38px;padding:0 13px;font:600 13.5px/1 var(--disp);cursor:pointer}.muCh button.on{background:var(--tx);color:#0A0B0D}
+#nmCh{margin:10px -4px 10px}
+.muT{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-top:1px solid rgba(255,255,255,.07);padding:13px 0;color:var(--tx);text-align:left;cursor:pointer;font-family:var(--disp);font-size:15.5px;line-height:1.3}.muT .g{flex:1;min-width:0}.muT small{display:block;font-size:13px;color:var(--tx2);margin-top:2px}
+.muT>i{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.28);flex:none;display:grid;place-items:center;color:transparent;box-sizing:border-box}.muT>i svg{width:15px;height:15px}.muT.on>i{background:var(--ok);border-color:var(--ok);color:#0A0B0D}.muT .v{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}.muT.on .v{color:var(--tx3);text-decoration:line-through}
+:root.mx:is(#mxA,html) body:is(#mxB,body) .dlg-in .muO{width:100%!important;max-width:none!important;height:46px!important;border-radius:14px!important;padding:0 12px!important;margin:12px 0 0!important;font-size:16px!important;text-align:left!important;box-sizing:border-box}
+.muP{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0 0}.muP .muB{min-height:48px;border-radius:24px;font-size:15px;padding:0 8px}.muP .w{grid-column:1/3}.muP .d{color:var(--bad)}
+.muX{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;border:1px solid var(--bord);background:var(--card2);color:var(--tx);display:grid;place-items:center;cursor:pointer;padding:0}.muX svg{width:16px;height:16px}
+.muTt{font:700 21px/1.2 var(--disp);letter-spacing:-.4px;margin:0 44px 3px 0;color:var(--tx)}
+/* consulta carro por carro */
+.muQ{display:flex;align-items:baseline;gap:10px}.muQ b{font:300 44px/1 var(--disp);letter-spacing:-1.5px;font-variant-numeric:tabular-nums;color:var(--tx)}.muQ b.t{color:var(--bad)}.muQ span{font-size:15px;color:var(--tx2)}
+.mcCp.ig{opacity:.5}
+.muN{border-top:1px solid rgba(255,255,255,.07);padding-top:12px}.muN .top{display:flex;gap:10px}.muN label{flex:1;min-width:0;font-size:13px;color:var(--tx2);font-weight:600}
+:root.mx:is(#mxA,html) body:is(#mxB,body) .muN input[type=date],:root.mx:is(#mxA,html) body:is(#mxB,body) .muN input[inputmode]{display:block;width:100%!important;min-width:0!important;box-sizing:border-box!important;height:46px!important;margin:5px 0 0!important;border:1px solid var(--bord)!important;border-radius:14px!important;background:var(--card2)!important;color:var(--tx)!important;font:600 16px/1.2 var(--disp)!important;padding:0 11px!important;color-scheme:dark;-webkit-appearance:none;appearance:none}
+.muN .muCh{margin-top:10px;margin-bottom:8px}.muN .ob{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--tx);font-weight:500;min-height:40px}.muN .ob input{width:21px;height:21px}
+html.mx .mcIn .mcCar{gap:16px}
+/* débitos: documentos do ano que vem, por data */
+.muD{background:var(--card);border:1px solid var(--bord);border-radius:28px;box-shadow:var(--hi);padding:16px 18px 8px}.muD .k{font-size:14px;color:var(--tx2)}.muD .n{font:300 46px/1.05 var(--disp);letter-spacing:-1.8px;margin:4px 0 2px;font-variant-numeric:tabular-nums;white-space:nowrap}.muD .n u{text-decoration:none;color:var(--tx3)}.muD .s{font-size:14px;color:var(--tx2);margin-bottom:10px;line-height:1.4}.muD .s b{color:var(--tx);font-weight:600}
+.muD .li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.07);font-size:15px}.muD .li small{display:block;font-size:13px;color:var(--tx2);margin-top:1px}.muD .li b{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.muD .f{display:flex;gap:8px;margin:8px 0 8px}.muD .f .muB{flex:1}
+.muAl{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 0;background:rgba(227,191,120,.1);border:1px solid rgba(227,191,120,.35);border-radius:20px;padding:12px 14px;color:var(--tx);text-align:left;font:500 15px/1.35 var(--disp);cursor:pointer}.muAl b{font-weight:650}.muAl .g{flex:1}.muAl svg{width:15px;height:15px;color:var(--warn);flex:none}
+:root.mx:is(#mxA,html) body:is(#mxB,body) #dStats.mu{display:block!important;margin:14px 0 12px!important}
+.muDg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 0}.muDg>*{margin:0!important}
+.muNd{text-align:right;white-space:nowrap}.muNd b{display:block;font:650 16px/1.2 var(--disp);font-variant-numeric:tabular-nums;color:var(--tx)}.muNd small{display:block;font-size:12.5px;color:var(--tx2);margin-top:2px}.muNd.ok b{color:var(--ok)}
+.muLan>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:23px;border:1px solid var(--bord);background:var(--card2);font:600 15px/1 var(--disp);margin:10px 0 0}.muLan>summary::-webkit-details-marker{display:none}.muLan[open]>summary{margin-bottom:10px}
+@media(max-width:379px){.muD .n{font-size:38px}.muM{padding:12px}.muB{padding:0 12px}}
+</style>
+<script id="mu57">
+/* ===== v57 =====
+   1. A consulta vale pela SEMANA (de segunda a domingo): na quarta o app não diz mais "0 de 35".
+   2. Página do carro: linha limpa, toca na multa e resolve tudo na janela.
+   3. Débitos: abre no ano que falta pagar, por data do IPVA. Só multa obrigatória entra na conta do documento. */
+(function(){
+var I=window.MXI,D=function(iso){var d=new Date(iso+'T12:00:00');return ['dom','seg','ter','qua','qui','sex','sáb'][d.getDay()]+', '+br(iso).slice(0,5)},
+ DL=function(iso){var d=new Date(iso+'T12:00:00');return ['domingo','segunda','terça','quarta','quinta','sexta','sábado'][d.getDay()]+', '+br(iso).slice(0,5)},
+ mais=function(iso,n){var d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},
+ som=function(l,f){return l.reduce(function(a,x){return a+(f(x)||0)},0)},cent=function(n){return money(n).replace(/(,\d\d)$/,'<u>$1</u>')},pl=function(n){return n+(n===1?' multa':' multas')};
+
+function nkey(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim()}
+
+/* ---------- resumo ---------- */
+window.renderStats=renderStats=function(){var n=0,val=0,sem=0,com=0,h=0,f=0,obr=0,nOb=0,vOb=0,pago=0,qP=0,mes=isoHoje().slice(0,7);
+ S.veiculos.forEach(function(v){var t=tot(v);n+=t.n;val+=t.val;sem+=t.sem;if(t.n)com++;obr+=obrSemValor(v);if(v.frota==='hudson')h+=t.val;else f+=t.val;v.multas.forEach(function(m){if(m.obrig){nOb++;vOb+=m.valor||0}});v.pagas.forEach(function(m){if((m.pagaEm||'').slice(0,7)===mes){pago+=m.valor||0;qP++}})});
+ var ti=[];if(nOb)ti.push((obr?'<button class="mxTile" data-f="obrsem">':'<div class="mxTile">')+'<div class="k">'+I.cadeado+'Obrigatórias</div><div class="n">'+nOb+'</div><div class="d'+(obr?' al':'')+'">'+(obr?obr+' sem valor →':money(vOb))+'</div>'+(obr?'</button>':'</div>'));
+ if(sem)ti.push('<button class="mxTile" data-f="valor"><div class="k">Sem valor</div><div class="n">'+sem+'</div><div class="d">tocar para ver</div></button>');
+ if(qP)ti.push('<div class="mxTile ok"><div class="k">Baixadas em '+new Date().toLocaleDateString('pt-BR',{month:'long'})+'</div><div class="n">'+money(pago)+'</div><div class="d">'+pl(qP)+'</div></div>');
+ $('#stats').innerHTML='<div class="mxHero"><button class="mxBigBtn" data-f="com"><span class="mxL">Multas em aberto</span><span class="mxBig"><b>'+n+'</b><span>em '+com+' de '+S.veiculos.length+' carros</span></span><span class="mxSub"><b>'+money(val)+'</b> lançados'+(sem?' · '+sem+' sem valor':'')+'</span></button>'+
+  (h+f>0?'<div class="mxFrota"><i style="flex:'+f+';background:#7FB2FF"></i><i style="flex:'+h+';background:#E3BF78"></i></div><div class="mxLeg"><span><i style="background:#7FB2FF"></i>Frota Fábio <b>'+money(f)+'</b></span><span><i style="background:#E3BF78"></i>Hudson <b>'+money(h)+'</b></span></div>':'')+
+  (ti.length?'<div class="mxTiles n'+ti.length+'">'+ti.join('')+'</div>':'')+'</div>'};
+/* ---------- consulta da semana ---------- */
+window.renderConsulta=renderConsulta=function(){var N=S.veiculos.length,ok=S.veiculos.filter(confHoje).length,fim=N&&ok===N,seg=segundaSem(),hj=isoHoje(),ul=S.veiculos.map(function(v){return v.conferido||''}).sort().reverse()[0]||'';
+ document.documentElement.classList.toggle('muFim',!!fim);if(fim){$('#consulta').innerHTML='<div class="muFeita"><i>'+I.ok+'</i><span class="g"><b>Consulta da semana feita</b><small>'+DL(ul)+' · próxima '+DL(mais(seg,7))+'</small></span><button type="button" class="muB" onclick="muDeNovo()">De novo</button></div>';return}
+ var pc=S.veiculos.slice().sort(cmpNome).map(function(v){var n=v.multas.length;return '<button class="mxPc'+(confHoje(v)?' ok':'')+(n?' mu':'')+'" onclick="mxAbre(\''+v.id+'\')" aria-label="'+esc(v.nome)+'"><i></i>'+esc(v.placa||'—')+(n?'<b>'+n+'</b>':'')+'</button>'}).join('');
+ $('#consulta').innerHTML=mxAnel(64,N?ok/N:0,'#8ED1AA','<b>'+ok+'</b><small>de '+N+'</small>')+'<div class="mxCons"><b class="t">'+(hj===seg?'Segunda: dia de consulta':'Consulta da semana')+'</b><small>'+(ok?ok+' de '+N+' carros conferidos':ul&&ul<seg?'última: '+DL(ul):'nenhum carro conferido ainda')+'</small><div class="r"><button class="btn mxPri" data-c="modo">'+(ok?'Continuar consulta':'Começar consulta')+'</button>'+(ok?'<button class="btn ghost" data-c="zerar">Desmarcar todos</button>':'')+'</div></div>'+(ok?'<div class="mxPl">'+pc+'</div>':'')};
+window.muDeNovo=function(){confirmar('Conferir os '+S.veiculos.length+' carros de novo nesta semana? As multas não mudam.','Consultar de novo',function(){S.veiculos.forEach(function(v){v.conferido=null});save();render();abrirModoConsulta()})};
+/* na consulta, carros do mesmo CPF/CNPJ ficam juntos: cola o documento uma vez só */
+window.mcLista=mcLista=function(){var q={};S.veiculos.forEach(function(v){var d=soDig(v.doc);q[d]=(q[d]||0)+1});return S.veiculos.slice().sort(function(a,b){var x=soDig(a.doc),y=soDig(b.doc);return x===y?cmpNome(a,b):(q[y]-q[x])||(x<y?-1:1)})};
+var MCN=false,mc0=mcRender;
+window.mcRender=mcRender=function(){var l=mcLista(),N=l.length,ok=l.filter(confHoje).length,v=MC_ID&&achar(MC_ID),i=v?l.indexOf(v):-1;
+ var topo='<div class="mcTop"><div><b>Consulta da semana</b><small>'+(v?'carro '+(i+1)+' de '+N+' · ':'')+ok+' conferido'+(ok===1?'':'s')+'</small></div><button class="mcX" data-mc="fechar" aria-label="Sair da consulta">✕</button></div><div class="bar"><i style="width:'+(N?Math.round(ok/N*100):0)+'%"></i></div>';
+ if(!v){$('#mc .mcIn').innerHTML=topo+'<div class="mcFim"><div class="mcOk">✓</div><h2>Consulta feita</h2><p>Os '+N+' carros estão conferidos. A próxima é '+DL(mais(segundaSem(),7))+'.</p><button class="btn pri mcBig" data-mc="fechar">Voltar para a lista</button><button class="btn mcBig" data-mc="grupo">Enviar para o grupo</button></div>';return}
+ var t=tot(v),an=i>0?l[i-1]:null,ig=an&&soDig(an.doc)&&soDig(an.doc)===soDig(v.doc),lin=function(r,x,c){return '<button class="mcCp'+(c||'')+'" data-mc="cp" data-v="'+esc(x)+'"><small>'+esc(r)+'</small><b>'+esc(x||'—')+'</b><span>Copiar</span></button>'};
+ var dt=v.multas.map(function(m){return '<button class="mcData'+(m.obrig?' obr':'')+'" data-mc="val" data-fid="'+m.id+'">'+br(m.data)+' · '+(m.valor!=null?money(m.valor):'sem valor')+'</button>'}).join('');
+ $('#mc .mcIn').innerHTML=topo+'<div class="mcCar"><div class="mcHead"><div class="plate mcPlate"><i>BRASIL</i><b>'+esc(v.placa||'—')+'</b></div><div><div class="mcNome">'+esc(v.nome)+'</div><div class="sub"><span class="tg '+v.frota+'">'+(v.frota==='hudson'?'Frota Hudson':'Frota Fábio')+'</span>'+motoristaTag(v)+'</div></div></div>'+
+  '<div class="mcCopias">'+lin('Renavam',v.renavam)+lin((v.docTipo||'CPF')+(ig?' igual':''),v.doc,ig?' ig':'')+lin('Placa',v.placa)+'</div>'+
+  '<div class="mcMultas"><div class="muQ"><b class="'+(t.n?'t':'')+'">'+t.n+'</b><span>'+(t.n===1?'multa em aberto aqui':'multas em aberto aqui')+(t.val?' · '+money(t.val):'')+'</span></div>'+(dt?'<div class="mcDatas">'+dt+'</div>':'')+'</div>'+
+  (MCN?'<div class="muN"><div class="top"><label>Data da multa<input type="date" id="mcData" max="'+isoHoje()+'"></label><label>Valor<input id="mcValor" inputmode="decimal" placeholder="opcional" autocomplete="off"></label></div><div class="muCh mcAt">'+ATALHOS.map(function(a){return '<button type="button" class="chip" data-mc="atalho" data-v="'+a[1]+'">'+a[0]+' '+num2(a[1])+'</button>'}).join('')+'</div><label class="ob"><input type="checkbox" id="mcObr"> Obrigatória para o documento</label><div class="muP" style="margin-top:8px"><button type="button" class="muB" onclick="muNova(0)">Cancelar</button><button type="button" class="muB p" data-mc="add">Adicionar</button></div></div>':
+   '<button type="button" class="muB" style="min-height:46px;border-radius:23px" onclick="muNova(1)">Apareceu multa nova</button>')+'</div>'+
+  '<div class="mcPe"><button class="btn mcPular" data-mc="pular">Pular</button><button class="btn grn mcBig" data-mc="ok">'+(t.n?'Continua com '+t.n:'Sem multa')+' ✓</button></div>'};
+window.muNova=function(x){MCN=!!x;mcRender();if(x)setTimeout(function(){var e=document.querySelector('.muN');if(e)e.scrollIntoView({behavior:'smooth',block:'center'})},60)};
+document.addEventListener('click',function(e){var b=e.target.closest('#mc [data-mc]');if(!b)return;var a=b.dataset.mc;if(a==='add'){var d=document.getElementById('mcData');if(d&&d.value)MCN=false}else if(a==='ok'||a==='pular'||a==='fechar')MCN=false},true);
+
+function janela(h){var c=modal('<button type="button" class="muX" data-close aria-label="Fechar">'+I.x+'</button>'+h);c.classList.add('muJ');return c}
+
+/* ---------- página do carro ---------- */
+window.bodyHTML=bodyHTML=function(v){var an=animarId===v.id;animarId=null;var ls='',ano='';
+ v.multas.forEach(function(m){var y=String(m.data).slice(0,4),q=null;try{q=GCONT?mxQuem(v,m):null}catch(e){}if(y!==ano){ano=y;var a=v.multas.filter(function(x){return String(x.data).slice(0,4)===y});ls+='<h5 class="mxAno">'+y+'<span>'+pl(a.length)+' · '+money(som(a,function(x){return x.valor}))+'</span></h5>'}
+  var obs=String(m.obs||'').trim(),nm=q&&!q.t?capP(q.nm):'',sub=[];if(nm)sub.push(esc(nm));else if(q)sub.push(q.k==='~par'?'carro parado':q.k==='~ant'?'antes dos contratos':'sem contrato');if(obs&&nkey(obs)!==nkey(nm)&&!/^parado$/i.test(obs))sub.push(esc(obs));if(m.obrig)sub.push('<em class="o">obrigatória</em>');
+  ls+='<button type="button" class="muF" data-fid="'+m.id+'" onclick="muMulta(\''+v.id+'\',\''+m.id+'\')"><span class="g"><b>'+br(m.data)+'</b><small>'+(sub.join(' · ')||'&nbsp;')+'</small></span><span class="v">'+(m.valor!=null?money(m.valor):'sem valor')+'</span>'+I.seta+'</button>'});
+ return '<div class="body'+(an?' anim':'')+'"><span class="mxQuem" hidden></span><div class="fines">'+(ls||'<p class="empty">Nenhuma multa em aberto ✓</p>')+'</div><button type="button" class="muAdd" onclick="muAddCar(\''+v.id+'\')">'+I.mais+'Adicionar multa</button><div class="acts"><button class="btn sm" data-act="hist">Histórico de pagas ('+v.pagas.length+')</button><button class="btn sm" data-act="edit">Editar dados</button><button class="btn sm ghost danger" data-act="delcar">Excluir carro</button></div></div>'};
+window.muAddCar=function(id){var v=achar(id);if(v)nmForm(v)};
+window.muMulta=function(vid,fid){var v=achar(vid),m=v&&v.multas.filter(function(x){return x.id===fid})[0];if(!m)return;var q=null;try{q=mxQuem(v,m)}catch(e){}var ob=!!m.obrig,mot=q&&!q.t;
+ var c=janela('<div class="muTt">Multa de '+br(m.data)+'</div><div class="muH">'+esc(v.nome)+' · '+esc(v.placa)+'<br>'+(mot?'<b>'+esc(capP(q.full||q.nm))+'</b> estava com o carro':q?esc(q.nm):'')+'</div>'+
+  '<label class="muV"><span>Valor</span><input id="mfV" inputmode="decimal" placeholder="0,00" value="'+num2(m.valor)+'"></label><div class="muCh">'+ATALHOS.map(function(a){return '<button type="button" data-v="'+a[1]+'" class="'+(m.valor===a[1]?'on':'')+'">'+a[0]+' '+num2(a[1])+'</button>'}).join('')+'</div>'+
+  '<button type="button" class="muT'+(ob?' on':'')+'" id="mfO"><i>'+I.ok+'</i><span class="g">Obrigatória para o documento<small>entra na conta do licenciamento</small></span></button>'+
+  '<input class="muO" id="mfB" placeholder="Observação" value="'+esc(m.obs||'')+'"><div class="muP"><button type="button" class="muB p w" id="mfS">Salvar</button><button type="button" class="muB" id="mfP">Paga, dar baixa</button><button type="button" class="muB d" id="mfX">Excluir</button></div>');
+ c.querySelector('.muCh').onclick=function(e){var b=e.target.closest('button');if(!b)return;var i=c.querySelector('#mfV');i.value=num2(+b.dataset.v);[].forEach.call(this.children,function(x){x.classList.toggle('on',x===b)})};
+ var O=c.querySelector('#mfO');O.onclick=function(){ob=!ob;O.classList.toggle('on',ob)};
+ c.querySelector('#mfS').onclick=function(){var k=v.multas.filter(function(x){return x.id===fid})[0];if(!k){fechar();return}k.valor=parseValor(c.querySelector('#mfV').value);k.obs=c.querySelector('#mfB').value.trim();if(ob)k.obrig=true;else delete k.obrig;save();fechar();render();toast('Multa salva')};
+ c.querySelector('#mfP').onclick=function(){var i=v.multas.findIndex(function(x){return x.id===fid});if(i<0)return;snap();var k=v.multas.splice(i,1)[0];v.pagas.unshift(Object.assign({},k,{pagaEm:isoHoje()}));save();fechar();render();toast('Multa de '+br(k.data)+' baixada como paga',true)};
+ c.querySelector('#mfX').onclick=function(){var i=v.multas.findIndex(function(x){return x.id===fid});if(i<0)return;snap();var k=v.multas.splice(i,1)[0];save();fechar();render();toast('Multa de '+br(k.data)+' excluída',true)}};
+
+/* ---------- topo: enviar para o grupo foi para o menu ---------- */
+(function(){var b=document.getElementById('btnCopiarTudo'),m=document.getElementById('menu');if(b)b.style.setProperty('display','none','important');if(m&&!document.getElementById('muGrupo')){m.insertAdjacentHTML('afterbegin','<button type="button" id="muGrupo">'+I.enviar+'<span>Enviar para o grupo</span></button>');document.getElementById('muGrupo').onclick=function(){m.classList.remove('on');modalCopiar()}}})();
+window.renderMeta=renderMeta=function(){var d=S.atualizadoEm?new Date(S.atualizadoEm):null,st={ok:['ok','nuvem em dia'],env:['env','sincronizando…'],err:['err','sem nuvem, salvo só aqui'],off:['','offline, salvo só aqui']}[sinc]||['',''];$('#meta').innerHTML='v'+APP_VER+' · <span class="dot '+st[0]+'"></span>'+st[1]+(d?' · mexido '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'):'')};
+
+/* ---------- débitos ---------- */
+/* RJ 2027, cota única (Resolução Sefaz 930/2026), por final de placa */
+var UNICA={2027:{0:'2027-01-19',1:'2027-01-21',2:'2027-01-22',3:'2027-01-26',4:'2027-01-27',5:'2027-01-28',6:'2027-01-29',7:'2027-02-01',8:'2027-02-02',9:'2027-02-03'}};
+function dataIPVA(v,Y){return (UNICA[Y]||{})[finalPlaca(v.placa)]||''}
+/* abre no ano que ainda falta: quando quase toda a frota já tem o CRLV deste ano, mostra o próximo */
+var escolheu=false;document.getElementById('dAno').addEventListener('change',function(){escolheu=true});
+function anoCerto(){if(escolheu||!GEST.idx)return;var cy=new Date().getFullYear(),g=S.veiculos.map(gCarro).filter(Boolean),em=g.filter(function(x){return (parseInt(x.exercicioCRLV,10)||0)>=cy}).length,y=g.length&&em/g.length>=.85?cy+1:cy;if(y!==anoRef){anoRef=y;var s=$('#dAno');if(s&&s.options.length)s.value=String(y)}}
+function docCarro(v,Y){var g=gCarro(v),r={ipva:0,grt:0,ip:false,gr:false,sem:false};if(!g)return null;['ipva','grt'].forEach(function(tp){var l=(v.debitos||[]).filter(function(d){return d.tipo===tp&&+d.ano===Y}),pg=l.length&&l.every(function(d){return d.pagoEm}),val=l.length?som(l.filter(function(d){return !d.pagoEm}),function(d){return d.valor}):tp==='grt'?valorGRT(Y):ipvaEstimado(v,g,Y).valor;if((parseInt(g.exercicioCRLV,10)||0)>=Y){pg=true;val=0}if(val==null){r.sem=true;val=0}r[tp]=val;r[tp==='ipva'?'ip':'gr']=!!pg});return r}
+function pendAtual(){var cy=new Date().getFullYear(),k=anoRef,n=0;anoRef=cy;try{n=S.veiculos.filter(function(v){var r=resumoDeb(v);return r.pend||r.aberto||paraDocumento(v).pend}).length}catch(e){}anoRef=k;return n}
+var FD='todos';window.muFD=function(f){FD=f;renderDeb()};
+function daFrota(v){return FD==='todos'||(FD==='hudson')===(v.frota==='hudson')}
+var ds0=renderDebStats;
+window.renderDebStats=renderDebStats=function(){var cy=new Date().getFullYear(),Y=anoRef;$('#dStats').classList.toggle('mu',!!GEST.idx&&Y>=cy);if(!GEST.idx||Y<cy){ds0();return}if(Y===cy){deste(cy);return}
+ var l=S.veiculos.filter(daFrota).map(function(v){return {v:v,d:docCarro(v,Y)}}).filter(function(x){return x.d}),ip=som(l,function(x){return x.d.ipva}),gr=som(l,function(x){return x.d.grt}),ob=som(l,function(x){return som(x.v.multas.filter(function(m){return m.obrig}),function(m){return m.valor})}),nI=l.filter(function(x){return !x.d.ip}).length,nG=l.filter(function(x){return !x.d.gr}).length,ds=l.map(function(x){return x.d.ip?'':dataIPVA(x.v,Y)}).filter(Boolean).sort(),gnv=l.filter(function(x){var g=gCarro(x.v);return ehGNV(g)&&(parseInt(g.gnvExercicio,10)||0)<Y}).length,pa=pendAtual(),tem=S.veiculos.some(function(v){return v.frota==='hudson'})&&S.veiculos.some(function(v){return v.frota!=='hudson'});
+ $('#dStats').innerHTML='<div class="muD"><div class="k">Documentos de '+Y+'</div><div class="n">'+cent(ip+gr+ob)+'</div><div class="s">'+(ds.length?'IPVA de <b>'+DL(ds[0])+'</b> a <b>'+DL(ds[ds.length-1])+'</b>, em cota única':nI?'Calendário do IPVA de '+Y+' ainda não saiu':'IPVA todo pago')+'</div>'+
+  (tem?'<div class="muCh">'+[['todos','Todos'],['fabio','Fábio'],['hudson','Hudson']].map(function(o){return '<button type="button" class="'+(FD===o[0]?'on':'')+'" onclick="muFD(\''+o[0]+'\')">'+o[1]+'</button>'}).join('')+'</div>':'')+
+  '<div class="li"><span>IPVA<small>'+nI+(nI===1?' carro':' carros')+', estimado pela FIPE, com 3% de desconto</small></span><b>'+money(ip)+'</b></div><div class="li"><span>GRT<small>'+nG+(nG===1?' carro':' carros')+(GRT_VALOR[Y]?'':', pelo valor de '+Math.max.apply(null,Object.keys(GRT_VALOR).map(Number)))+'</small></span><b>'+money(gr)+'</b></div>'+(ob?'<div class="li"><span>Multas obrigatórias</span><b>'+money(ob)+'</b></div>':'')+(gnv?'<div class="li"><span>Vistoria do GNV<small>'+gnv+' carros, valor ainda não informado</small></span><b>—</b></div>':'')+
+  '<div class="f"><button type="button" class="muB" onclick="muCal()">Copiar o calendário</button></div></div>'+(pa?'<button type="button" class="muAl" onclick="muAno('+cy+')"><span class="g"><b>'+pa+(pa===1?' carro':' carros')+'</b> ainda com pendência de '+cy+'</span>'+I.seta+'</button>':'')};
+function deste(Y){var P=previsaoAno(Y).L,n=pendAtual(),at=S.veiculos.filter(function(v){return paraDocumento(v).pend}).length,ab=som(S.veiculos,function(v){return som((v.debitos||[]).filter(function(d){return !d.pagoEm&&+d.ano<=Y}),function(d){return d.valor})}),nA=S.veiculos.filter(function(v){return (v.debitos||[]).some(function(d){return !d.pagoEm&&+d.ano<=Y})}).length,pg=som(S.veiculos,function(v){return som((v.debitos||[]).filter(function(d){return String(d.pagoEm||'').slice(0,4)===String(Y)}),function(d){return d.valor})+som(v.pagas.filter(function(m){return String(m.pagaEm||'').slice(0,4)===String(Y)}),function(m){return m.valor})}),
+ L=function(t,sub,val){return '<div class="li"><span>'+t+(sub?'<small>'+sub+'</small>':'')+'</span><b>'+val+'</b></div>'},c=function(k,a,b){return k+' '+(k===1?a:b)};
+ $('#dStats').innerHTML='<div class="muD"><div class="k">Falta resolver de '+Y+'</div><div class="n" style="'+(n?'':'color:var(--ok)')+'">'+(n?c(n,'carro','carros'):'Tudo em dia')+'</div>'+(n?'<div class="s">de '+S.veiculos.length+' da frota</div>':'')+
+  (at?L('Documento atrasado','CRLV de antes de '+Y,c(at,'carro','carros')):'')+(nA?L('Débito lançado em aberto',c(nA,'carro','carros'),money(ab)):'')+(P.vistoria.n?L('Vistoria do GNV','',c(P.vistoria.n,'carro','carros')):'')+(P.reteste.n?L('Reteste do cilindro','',c(P.reteste.n,'carro','carros')):'')+(P.multas.n?L('Multas obrigatórias',c(P.multas.n,'multa','multas'),money(P.multas.v)):'')+(pg?L('Pago em '+Y,'',money(pg)):'')+'</div>'+
+  '<button type="button" class="muAl" style="background:var(--card);border-color:var(--bord)" onclick="muAno('+(Y+1)+')"><span class="g">Ver os documentos de <b>'+(Y+1)+'</b></span>'+I.seta+'</button>'}
+/* o número da aba Débitos é sempre o que falta DESTE ano */
+var rs0=renderSeg;window.renderSeg=renderSeg=function(){var x=rs0.apply(this,arguments);try{var e=document.getElementById('segD');if(e)e.textContent=GEST.idx?pendAtual()||'':''}catch(z){}return x};
+window.muAno=function(y){escolheu=true;anoRef=y;var s=$('#dAno');if(s)s.value=String(y);renderDeb();try{(window.__afScroll||document.scrollingElement).scrollTop=0}catch(e){}};
+function porData(Y){var G={};S.veiculos.filter(daFrota).forEach(function(v){var d=docCarro(v,Y),k=dataIPVA(v,Y)||'~';if(!d)k='~~';(G[k]=G[k]||[]).push({v:v,d:d||{ipva:0,grt:0}})});return Object.keys(G).sort().map(function(k){G[k].sort(function(a,b){return cmpNome(a.v,b.v)});return {k:k,l:G[k],ip:som(G[k],function(x){return x.d.ipva})}})}
+window.muCal=function(){var Y=anoRef,g=porData(Y).filter(function(x){return x.k[0]!=='~'&&x.ip>0}),t='*IPVA '+Y+(FD==='hudson'?' · Hudson':FD==='fabio'?' · Fábio':'')+', cota única*\n\n'+g.map(function(x){return '*'+DL(x.k)+'* (final '+finalPlaca(x.l[0].v.placa)+'): '+money(x.ip)+'\n'+x.l.filter(function(y){return y.d.ipva>0}).map(function(y){return '• '+y.v.nome+' ('+y.v.placa+'): '+money(y.d.ipva)}).join('\n')}).join('\n\n')+'\n\nTotal: *'+money(som(g,function(x){return x.ip}))+'* (estimado pela FIPE)';copiar(t.replace(/\u00a0/g,' '),'Calendário copiado')};
+var nh0=dNumsHTML;window.dNumsHTML=dNumsHTML=function(v){var cy=new Date().getFullYear();if(!GEST.idx||anoRef<=cy)return nh0(v);var d=docCarro(v,anoRef);if(!d)return nh0(v);if(d.ip&&d.gr)return '<div class="nums muNd ok"><b>✓</b><small>'+anoRef+' pago</small></div>';return '<div class="nums muNd"><b>'+(d.ip?'IPVA ✓':d.sem?'sem FIPE':money(d.ipva))+'</b><small>'+(d.ip?'falta GRT':d.gr?'IPVA, GRT ✓':'IPVA')+'</small></div>'};
+var rd0=renderDeb;window.renderDeb=renderDeb=function(){anoCerto();var x=rd0.apply(this,arguments);try{datas()}catch(e){}return x};
+var dr0=dRefresh;window.dRefresh=dRefresh=function(v){var x=dr0.apply(this,arguments);try{datas()}catch(e){}return x};
+/* no ano que vem a lista vem por data do IPVA */
+function datas(){var L=document.getElementById('dList'),cy=new Date().getFullYear();if(!L||aba!=='debitos')return;[].forEach.call(L.querySelectorAll('.muSec'),function(e){e.remove()});if(!GEST.idx||anoRef<=cy||dFiltro!=='todos'||dBusca.trim())return;
+ var cs={};[].forEach.call(L.querySelectorAll('.car'),function(c){cs[c.dataset.id]=c});[].forEach.call(L.querySelectorAll('.mxSec'),function(e){e.remove()});var fr=document.createDocumentFragment();
+ porData(anoRef).forEach(function(g){var h=document.createElement('div');h.className='muSec';h.innerHTML=(g.k[0]==='~'?(g.k==='~~'?'Fora do Gestão':'Sem data ainda'):DL(g.k).replace(/^./,function(c){return c.toUpperCase()})+' · final '+finalPlaca(g.l[0].v.placa))+'<span>'+money(g.ip)+'</span>';fr.appendChild(h);g.l.forEach(function(x){var c=cs[x.v.id];if(c){fr.appendChild(c);delete cs[x.v.id]}})});
+ Object.keys(cs).forEach(function(k){cs[k].classList.contains('open')?fr.appendChild(cs[k]):(cs[k].style.display='none',fr.appendChild(cs[k]))});var gr=L.querySelector('.mxGrid');L.insertBefore(fr,L.firstChild);if(gr)gr.remove()}
+/* lançar débito: o formulário fica fechado até precisar */
+var db0=dBodyHTML;window.dBodyHTML=dBodyHTML=function(v){var h=db0(v),i=h.indexOf('<div class="add">'),j=h.indexOf('<details class="hist"');if(i<0||j<0)return h;return h.slice(0,i)+'<details class="muLan"><summary>Lançar débito '+anoRef+'</summary>'+h.slice(i,j)+'</details>'+h.slice(j)};
+try{render()}catch(e){}
+})();
+</script>
+
 </body>
 </html>
