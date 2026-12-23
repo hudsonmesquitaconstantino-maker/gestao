@@ -603,7 +603,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <div id="toast" role="status"></div>
 
 <script>
-const APP_VER = 55;
+const APP_VER = 56;
 const SEED = ``; /* v40: a lista inicial (Renavam, CPF, placas e multas) saiu do código — tudo já está na nuvem */
 
 const KEY = 'guimas_multas_v1';
@@ -929,12 +929,20 @@ function textoResumo(){
 /* ---------- renderização ---------- */
 const confHoje = v => v.conferido === isoHoje();
 const copiadoHoje = v => v.copiadoEm === isoHoje();
+/* v56: a busca aceita as palavras em qualquer ordem ("logan 2019" acha "Logan Branco 2019") e também o motorista */
+const buscaTxt = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function buscaCasa(v, q){
+  let mot = '';
+  try{ const g = gCarro(v); if(g) mot = (g.motorista || '') + ' ' + (_apelido(g.motorista) || ''); }catch(e){}
+  const t = buscaTxt(v.nome + ' ' + mot);
+  return buscaTxt(q).split(/\s+/).filter(Boolean).every(w => t.includes(w));
+}
 function lista(){
   let l = S.veiculos.slice();
   const q = busca.trim().toLowerCase();
   if(q){
     const qp = normPlaca(q), qd = soDig(q);
-    l = l.filter(v => v.nome.toLowerCase().includes(q) || (qp && normPlaca(v.placa).includes(qp)) || (qd.length >= 3 && (soDig(v.renavam).includes(qd) || soDig(v.doc).includes(qd))));
+    l = l.filter(v => buscaCasa(v, q) || (qp && normPlaca(v.placa).includes(qp)) || (qd.length >= 3 && (soDig(v.renavam).includes(qd) || soDig(v.doc).includes(qd))));
   }
   const f = {com:v=>v.multas.length>0, sem:v=>!v.multas.length, valor:v=>tot(v).sem>0, obrsem:v=>obrSemValor(v)>0, hudson:v=>v.frota==='hudson', fabio:v=>v.frota!=='hudson', pend:v=>!confHoje(v)}[filtro];
   if(f) l = l.filter(f);
@@ -1820,7 +1828,7 @@ function historico(v){
 function dLista(){
   let l = S.veiculos.slice();
   const q = dBusca.trim().toLowerCase();
-  if(q){ const qp = normPlaca(q); l = l.filter(v => v.nome.toLowerCase().includes(q) || (qp && normPlaca(v.placa).includes(qp))); }
+  if(q){ const qp = normPlaca(q); l = l.filter(v => buscaCasa(v, q) || (qp && normPlaca(v.placa).includes(qp))); }
   const f = {pend: v => resumoDeb(v).pend > 0, aberto: v => resumoDeb(v).aberto > 0, gnv: v => resumoDeb(v).gnv, ok: v => { const r = resumoDeb(v); return !r.pend && !r.aberto; }}[dFiltro];
   if(f) l = l.filter(f);
   const s = {nome: cmpNome, final: (a, b) => finalPlaca(a.placa) - finalPlaca(b.placa) || cmpNome(a, b), aberto: (a, b) => resumoDeb(b).aberto - resumoDeb(a).aberto || cmpNome(a, b)}[dOrdem];
@@ -2665,7 +2673,7 @@ html.af body>.afBar{background-color:rgba(28,28,30,0.74)!important}
 :root:is(#escA,html) body:is(#escB,body) .fchip.on{color:#000!important}
 /* etiquetas que usavam a cor do texto como fundo (nome do motorista etc.) */
 :root:is(#escA,html) body:is(#escB,body) .tg.mot{background:#3A3A3C!important;color:#F5F5F7!important}
-:root:is(#escA,html) body:is(#escB,body) .logo{background:#1C1C1E!important;color:#F5F5F7!important}
+:root:is(#escA,html) body:is(#escB,body) .logo:not(.hd .logo){background:#1C1C1E!important;color:#F5F5F7!important}
 :root:is(#escA,html) body:is(#escB,body) .btn.obr.on{background:#F5F5F7!important;border-color:#F5F5F7!important;color:#000!important}
 
 /* topo sólido: no iPhone o vidro fosco do topo deixava o título e o "sincronizado" borrados */
@@ -3214,5 +3222,14 @@ try{topo();vista();render()}catch(e){}
 })();
 </script>
 
+<script id="mu56">
+/* v56 (Hudson 23/12): com o teclado aberto, a busca sobe para o topo e os carros encontrados ficam à vista (antes ficavam atrás do teclado) */
+(function(){
+ function sobe(){var q=document.activeElement;if(!q||q.id!=='q'&&q.id!=='dq')return;var p=q.parentElement,s=null;while(p&&p!==document.documentElement){if(p.scrollHeight>p.clientHeight+20&&/auto|scroll/.test(getComputedStyle(p).overflowY)){s=p;break}p=p.parentElement}
+  if(!s)s=document.scrollingElement;var t=s===document.scrollingElement?0:s.getBoundingClientRect().top,d=q.getBoundingClientRect().top-t-14;if(d>30)s.scrollTop+=d}
+ document.addEventListener('focusin',function(e){if(e.target&&(e.target.id==='q'||e.target.id==='dq'))[120,400,750,1100].forEach(function(t){setTimeout(sobe,t)})});
+ document.addEventListener('input',function(e){if(e.target&&(e.target.id==='q'||e.target.id==='dq')){setTimeout(sobe,40);setTimeout(sobe,260)}});
+})();
+</script>
 </body>
 </html>
