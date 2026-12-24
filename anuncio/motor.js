@@ -201,6 +201,20 @@ A.dentro=function(tras,foto,d,cor,W,foco){foto=A.normal(foto);var q=quadro(W||21
  var fy=foco==null?.66:foco,sy=Math.min(ih-sh,Math.max(0,ih*fy-sh/2));x.drawImage(pedaco(foto,(iw-sw)/2,sy,sw,sh,1080*K,h*K),0,y0,1080,h);
  if(tras){var b=tras.b,r=(b.y1-b.y0)/(b.x1-b.x0),w=Math.min(980,560/r);poeCarro(x,tras,540,1556,w,p.esc)}
  faixa(x,p,d.chama2||d.chama,330);return q[0]};
+/* apaga o que a pessoa riscou (o km do painel, uma marca): preenche com o que está em volta, como um visor desligado.
+   riscos: [{r:raio, p:[[x,y],…]}], tudo em fração da largura da foto */
+A.apaga=function(c,riscos){var W=c.width,ct=c2(c,true);riscos.forEach(function(k){var r=Math.max(2,k.r*W),x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;k.p.forEach(function(q){x0=Math.min(x0,q[0]*W);x1=Math.max(x1,q[0]*W);y0=Math.min(y0,q[1]*W);y1=Math.max(y1,q[1]*W)});var g=Math.max(5,r*.5);x0=Math.max(0,Math.floor(x0-r-g));y0=Math.max(0,Math.floor(y0-r-g));x1=Math.min(c.width,Math.ceil(x1+r+g));y1=Math.min(c.height,Math.ceil(y1+r+g));var w=x1-x0,h=y1-y0;if(w<4||h<4)return;
+ var mk=cv(w,h),m=c2(mk,true);m.lineCap=m.lineJoin='round';m.lineWidth=2*r;m.strokeStyle='#fff';m.beginPath();m.moveTo(k.p[0][0]*W-x0,k.p[0][1]*W-y0);k.p.forEach(function(q){m.lineTo(q[0]*W-x0+.01,q[1]*W-y0)});m.stroke();var M=m.getImageData(0,0,w,h).data,D=ct.getImageData(x0,y0,w,h),d=D.data,n=w*h,al=new Float32Array(n),ok=new Uint8Array(n),l=[],i;
+ for(i=0;i<n;i++){al[i]=M[i*4+3]/255;if(al[i]<.02){ok[i]=1;l.push(.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2])}}if(!l.length)return;
+ /* o que destoa da vizinhança (resto de número, brilho, aro) não serve de amostra */
+ l.sort(function(a,b){return a-b});var md=l[l.length>>1],tol=Math.max(26,(l[l.length*.8|0]-l[l.length*.2|0])*1.1);for(i=0;i<n;i++)if(ok[i]&&Math.abs(.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2]-md)>tol)ok[i]=0;
+ /* pirâmide: junta as amostras nos níveis pequenos e desce preenchendo */
+ var N=[{w:w,h:h,v:new Float32Array(n*3),p:new Float32Array(n)}],a=N[0];for(i=0;i<n;i++)if(ok[i]){a.p[i]=1;a.v[i*3]=d[i*4];a.v[i*3+1]=d[i*4+1];a.v[i*3+2]=d[i*4+2]}
+ while(a.w>1||a.h>1){var b={w:Math.max(1,a.w+1>>1),h:Math.max(1,a.h+1>>1)};b.v=new Float32Array(b.w*b.h*3);b.p=new Float32Array(b.w*b.h);for(var y=0;y<a.h;y++)for(var x=0;x<a.w;x++){var s=y*a.w+x,e=(y>>1)*b.w+(x>>1),q=a.p[s];if(!q)continue;b.p[e]+=q;for(var z=0;z<3;z++)b.v[e*3+z]+=a.v[s*3+z]*q}for(i=0;i<b.p.length;i++)if(b.p[i]){for(z=0;z<3;z++)b.v[i*3+z]/=b.p[i];b.p[i]=Math.min(1,b.p[i])}N.push(b);a=b}
+ for(var j=N.length-2;j>=0;j--){a=N[j];b=N[j+1];for(y=0;y<a.h;y++)for(x=0;x<a.w;x++){s=y*a.w+x;if(a.p[s]>=1)continue;var u=Math.min(b.w-1,Math.max(0,(x+.5)/2-.5)),v=Math.min(b.h-1,Math.max(0,(y+.5)/2-.5)),ux=u|0,vy=v|0,u1=Math.min(b.w-1,ux+1),v1=Math.min(b.h-1,vy+1),fu=u-ux,fv=v-vy;for(z=0;z<3;z++){var t=(b.v[(vy*b.w+ux)*3+z]*(1-fu)+b.v[(vy*b.w+u1)*3+z]*fu)*(1-fv)+(b.v[(v1*b.w+ux)*3+z]*(1-fu)+b.v[(v1*b.w+u1)*3+z]*fu)*fv;a.v[s*3+z]=a.v[s*3+z]*a.p[s]+t*(1-a.p[s])}}for(i=0;i<a.p.length;i++)a.p[i]=1}
+ var V=N[0].v,R=[0,1,2].map(function(z){var f=new Float32Array(n);for(i=0;i<n;i++)f[i]=V[i*3+z];var q=Math.max(1,Math.round(r*.18));return borra(borra(f,w,h,q),w,h,q)}),sd=7;
+ for(i=0;i<n;i++){if(!al[i])continue;sd=(sd*1103515245+12345)&2147483647;var gr=(sd/2147483647-.5)*5;for(z=0;z<3;z++)d[i*4+z]=d[i*4+z]*(1-al[i])+(R[z][i]+gr)*al[i]}
+ ct.putImageData(D,x0,y0)});return c};
 /* Abertura da semana: todos os disponíveis em faixas */
 A.lista=function(l,W){var q=quadro(W||2160),x=q[1],p=A.CORES.azul,n=Math.max(1,l.length);x.fillStyle=AZUL;x.fillRect(0,0,1080,1920);x.drawImage(A['_logo-cor'],52,176,352,97.5);x.fillStyle=OURO;x.textAlign='left';var t=l.length===1?'DISPONÍVEL':'DISPONÍVEIS';x.font=fI(100);var s=97600/x.measureText(t).width;x.font=fI(s);x.fillText(t,48,340+s*.7);
  var y0=Math.round(340+s*.7+36),y1=1586,h=(y1-y0)/n,c=[[OURO,AZUL],[VERDE,BR]];l.forEach(function(i,k){x.fillStyle=c[k%2][0];x.fillRect(0,y0+h*k,1080,h+1)});
