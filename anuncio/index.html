@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GuimasCar Gestão">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<title>Anúncios</title>
+<style>html,body{margin:0;height:100%;background:#07080A;color:#B8BAC1;font:16px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}#es{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}#es button{min-height:48px;padding:0 24px;border:0;border-radius:99px;background:rgba(255,255,255,.12);color:#F2F3F4;font:600 16px -apple-system,system-ui,sans-serif}</style>
+</head>
+<body>
+<div id="es"><span>Abrindo…</span><button type="button" id="vt">Voltar ao Gestão</button></div>
+<script type="module">
+/* Página própria, separada do Gestão: assim o recorte do carro tem a memória toda do iPhone para ele.
+   A lista de carros vem do próprio aparelho, montada pelo Gestão na hora de abrir: só nome, placa, cor e motor. */
+const V=new URL(location.href).searchParams.get('v')||'',sai=()=>location.replace('../');
+document.getElementById('vt').onclick=sai;
+let fr=null,ir={};try{fr=JSON.parse(localStorage.getItem('gcAnFrota')||'null');ir=JSON.parse(sessionStorage.getItem('gcAnIr')||'{}')||{};sessionStorage.removeItem('gcAnIr')}catch(e){}
+if(!fr||!fr.carros)sai();
+else import('./painel.js?v='+V).then(M=>{const h=document.createElement('div');document.body.appendChild(h);const r=h.attachShadow({mode:'open'});window.gcR=r;
+ window._gAn=M.abre({raiz:r,S:{carros:fr.carros},pk:ir.pk&&fr.carros[ir.pk]?ir.pk:'',sai,F:{nomeTela:c=>c.tela,fmtPlaca:p=>{p=String(p||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return p.length===7?p.slice(0,3)+'-'+p.slice(3):p},temGnv:c=>!!c.gnv,emp:c=>!!c.emp}});
+ document.getElementById('es').remove()}).catch(e=>{try{console.error(e)}catch(_){}document.querySelector('#es span').textContent='Não consegui abrir agora. Confira a internet e tente de novo.'});
+</script>
+</body>
+</html>

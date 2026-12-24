@@ -8,7 +8,7 @@ var W=null,N=0,P={};A.aoBaixar=null;
 function ia(op,o,tr){if(!W){W=new Worker(A.BASE+'ia.js'+(A.VER?'?v='+A.VER:''),{type:'module'});W.onmessage=function(e){var m=e.data;if(m.t==='baixa'){if(A.aoBaixar)A.aoBaixar(m);return}var p=P[m.id];delete P[m.id];if(p)m.erro?p[1](new Error(m.erro)):p[0](m.r)};
   W.onerror=function(e){for(var k in P)P[k][1](new Error(e.message||'O leitor parou'));P={};W=null}}
  return new Promise(function(s,f){var id=++N;P[id]=[s,f];o.op=op;o.id=id;W.postMessage(o,tr||[])})}
-A.fecharIA=function(){if(W){W.terminate();W=null;P={}}};
+A.fecharIA=function(){if(W){W.terminate();W=null;var q=P;P={};for(var k in q)q[k][1](new Error('parou'))}};
 function cv(w,h){var c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c}
 function c2(c,r){var x=c.getContext('2d',r?{willReadFrequently:true}:undefined);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';return x}
 A.cv=cv;A.c2=c2;
@@ -53,8 +53,28 @@ function aumenta(m,w,h,W2,H2){var c=cv(w,h),x=c2(c),d=x.createImageData(w,h),i;f
 function grad(c){var w=c.width,h=c.height,d=c2(c,true).getImageData(0,0,w,h).data,l=new Float32Array(w*h),i;for(i=0;i<l.length;i++)l[i]=.3*d[i*4]+.5*d[i*4+1]+.2*d[i*4+2];l=borra(l,w,h,1);
  var gx=new Float32Array(w*h),gy=new Float32Array(w*h);for(var y=1;y<h-1;y++)for(var x=1;x<w-1;x++){i=y*w+x;gx[i]=l[i+1]-l[i-1];gy[i]=l[i+w]-l[i-w]}return{w:w,h:h,gx:gx,gy:gy,l:l}}
 function forca(g,a,b){var dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,n=Math.max(12,Math.round(L/2)),s=0;for(var k=0;k<=n;k++){var t=.05+.9*k/n,x=Math.round(a[0]+dx*t),y=Math.round(a[1]+dy*t);if(x<1||y<1||x>=g.w-1||y>=g.h-1)continue;var i=y*g.w+x;s+=Math.min(60,Math.abs(g.gx[i]*nx+g.gy[i]*ny))}return s/(n+1)}
+/* placa Mercosul: a faixa azul diz onde é o topo, as pontas e a altura (30 de 130 mm). Dela saem os 4 cantos, mesmo com a placa bem torta */
+function pelaFaixa(img,cx){var bw=cx[2]-cx[0],bh=cx[3]-cx[1],mx=bw*.34,my=Math.max(bh*.7,bw*.16),sx=cx[0]-mx,sy=cx[1]-my,sw=bw+2*mx,sh=bh+2*my,z=480/sw,W=480,H=Math.round(sh*z),c=pedaco(img,sx,sy,sw,sh,W,H),D=c2(c,true).getImageData(0,0,W,H).data,g=grad(c),b=new Uint8Array(W*H),i,x,y;
+ for(i=0;i<b.length;i++){var r=D[i*4],v=D[i*4+1],a=D[i*4+2];b[i]=a>26&&a>v*1.12&&a>r*1.3&&a-Math.min(r,v)>a*.4?1:0}
+ b=morf(morf(b,W,H,3,true),W,H,3,false);var L=ilha(b,W,H,1),n=L.tam.length-1,mel=null,k;if(!n)return null;var cxs=[];for(k=0;k<=n;k++)cxs.push([W,H,-1,-1]);for(y=0;y<H;y++)for(x=0;x<W;x++){k=L.L[y*W+x];if(!k)continue;var q=cxs[k];if(x<q[0])q[0]=x;if(x>q[2])q[2]=x;if(y<q[1])q[1]=y;if(y>q[3])q[3]=y}
+ for(k=1;k<=n;k++){var w=cxs[k][2]-cxs[k][0]+1,ar=L.tam[k],alt=ar/w;if(w<bw*z*.5||alt<4||alt>w*.42)continue;var Q=cxs[k],ym=(Q[1]+Q[3])/2,cen=((Q[0]+Q[2])/2-W/2)/W;if(ym<(my-bh*.55)*z||ym>(my+bh*.62)*z||Math.abs(cen)>.2)continue;
+  /* embaixo da faixa tem de vir o claro da placa, com as letras escuras */
+  var cl=0,az=0,nc=0;for(x=Q[0]+4;x<Q[2]-4;x+=3){var yb=-1;for(y=Q[3];y>=Q[1];y--)if(L.L[y*W+x]===k){yb=y;break}if(yb<0)continue;var m=0;for(var d=2;d<alt*1.4&&yb+d<H;d+=2)m=Math.max(m,g.l[(yb+d)*W+x]);cl+=m;az+=g.l[Math.max(0,Math.round(yb-alt*.5))*W+x];nc++}
+  if(!nc||cl/nc<az/nc*1.55+8)continue;var no=w*alt/(Q[3]-Q[1]+1)*(1-Math.abs(cen));if(!mel||no>mel.no)mel={k:k,no:no,q:Q}}if(!mel)return null;
+ var T=[],B=[],q=mel.q;for(x=q[0];x<=q[2];x++){var a0=-1,a1=-1;for(y=q[1];y<=q[3];y++)if(L.L[y*W+x]===mel.k){if(a0<0)a0=y;a1=y}if(a0>=0){T.push([x,a0]);B.push([x,a1+1])}}
+ var bom=T.map(function(p,i){var yb=B[i][1],e=yb-p[1],m=0;for(var d=2;d<e*1.5&&yb+d<H;d+=2)m=Math.max(m,g.l[(yb+d)*W+p[0]]);var z0=g.l[Math.min(H-1,Math.round((p[1]+yb)/2))*W+p[0]];return[e,m>z0*1.4+6]}),me=bom.map(function(v){return v[0]}).sort(function(a,b){return a-b})[bom.length>>1];bom=bom.map(function(v){return v[1]&&v[0]>me*.55&&v[0]<me*1.6});
+ var ia=0,ib=bom.length-1,cheio=function(i,d){for(var j=0,n=0;j<14;j++)if(bom[i+j*d])n++;return n>=11};while(ia<ib-60&&!cheio(ia,1))ia++;while(ib>ia+60&&!cheio(ib,-1))ib--;while(ia<ib&&!bom[ia])ia++;while(ib>ia&&!bom[ib])ib--;/* perto da ponta fica a bandeira verde: só apara se a sobra for grande */if(ia<bom.length*.13)ia=0;if(ib>bom.length*.86)ib=bom.length-1;T=T.slice(ia,ib+1);B=B.slice(ia,ib+1);if(T.length<bw*z*.5)return null;q=[T[0][0],q[1],T[T.length-1][0],q[3]];
+ function reta(P){var u=P.slice(Math.round(P.length*.06),Math.round(P.length*.94)),m=0,h=0;for(var it=0;it<7;it++){var n=u.length,X=0,Y=0,XX=0,XY=0;u.forEach(function(p){X+=p[0];Y+=p[1];XX+=p[0]*p[0];XY+=p[0]*p[1]});m=(n*XY-X*Y)/((n*XX-X*X)||1);h=(Y-m*X)/n;var e=u.map(function(p){return Math.abs(p[1]-m*p[0]-h)}).sort(function(a,b){return a-b}),lim=Math.max(1.2,e[Math.floor(e.length*.7)]*1.2),o=u.filter(function(p){return Math.abs(p[1]-m*p[0]-h)<=lim});if(o.length<P.length*.3||o.length===u.length)break;u=o}return[m,h]}
+ var t=reta(T),f=reta(B),Y=function(l,x){return l[0]*x+l[1]},xl=q[0],xr=q[2]+1,hl=Y(f,xl)-Y(t,xl),hr=Y(f,xr)-Y(t,xr),hm=(hl+hr)/2;if(hm<3)return null;var ra=Math.min(1.35,Math.max(.74,hl/(hr||1)));hl=hm*2*ra/(1+ra);hr=hm*2/(1+ra);
+ var AL=hl*4.33,AR=hr*4.33,best=null,mt=(t[0]+f[0])/2;
+ /* lados e base: o contorno mais forte perto do tamanho que a faixa promete */
+ for(var e=-.5;e<=.501;e+=.05)for(var hh=.78;hh<=1.26;hh+=.06){var l0=null,r0=null;for(var d=-7;d<=7;d+=2){var a=[xl+d,Y(t,xl+d)],b1=[a[0]+e*AL*hh,a[1]+AL*hh],s1=forca(g,a,b1)-.6*Math.abs(d);if(!l0||s1>l0[0])l0=[s1,a,b1];a=[xr+d,Y(t,xr+d)];b1=[a[0]+e*AR*hh,a[1]+AR*hh];s1=forca(g,a,b1)-.6*Math.abs(d);if(!r0||s1>r0[0])r0=[s1,a,b1]}
+   var s=l0[0]+r0[0]+1.3*forca(g,l0[2],r0[2])-26*Math.abs(hh-1)-4*Math.abs(e);if(!best||s>best.s)best={s:s,q:[l0[1],r0[1],r0[2],l0[2]],l:l0,r:r0}}
+ q=best.q;function nota(){var h1=q[3][1]-q[0][1],h2=q[2][1]-q[1][1];return forca(g,q[0],q[3])+forca(g,q[1],q[2])+1.3*forca(g,q[3],q[2])+.5*forca(g,q[0],q[1])-22*(Math.abs(h1/AL-1)+Math.abs(h2/AR-1))-60*Math.abs((q[2][1]-q[3][1])/(q[2][0]-q[3][0])-mt)-1.6*(Math.abs(q[0][1]-Y(t,q[0][0]))+Math.abs(q[1][1]-Y(t,q[1][0])))}
+ var s0=nota();[4,2,1].forEach(function(p){for(var r=0;r<12;r++){var m=false;for(var i=0;i<4;i++)for(var j=0;j<4;j++){var dx=[p,-p,0,0][j],dy=[0,0,p,-p][j];q[i][0]+=dx;q[i][1]+=dy;var n=nota();if(n>s0+1e-3){s0=n;m=true}else{q[i][0]-=dx;q[i][1]-=dy}}if(!m)break}});
+ return q.map(function(p){return[sx+p[0]/z,sy+p[1]/z]})}
 /* acha os 4 cantos da placa a partir da caixa do leitor */
-function cantos(img,cx){var bw=cx[2]-cx[0],bh=cx[3]-cx[1],mx=bw*.22,my=bh*.3,sx=cx[0]-mx,sy=cx[1]-my,sw=bw+2*mx,sh=bh+2*my,z=420/sw,c=pedaco(img,sx,sy,sw,sh,420,sh*z),g=grad(c),D=c2(c,true).getImageData(0,0,c.width,c.height).data;
+function cantos(img,cx){var pf=pelaFaixa(img,cx);if(pf)return pf;var bw=cx[2]-cx[0],bh=cx[3]-cx[1],mx=bw*.22,my=bh*.3,sx=cx[0]-mx,sy=cx[1]-my,sw=bw+2*mx,sh=bh+2*my,z=420/sw,c=pedaco(img,sx,sy,sw,sh,420,sh*z),g=grad(c),D=c2(c,true).getImageData(0,0,c.width,c.height).data;
  /* faixa azul do Mercosul: se sobrou azul para fora da linha de cima, a linha está baixa demais */
  function azulFora(q){var n=0,k,h1=(q[3][1]-q[0][1]+q[2][1]-q[1][1])/2;for(k=1;k<20;k++){var t=k/20,x=Math.round(q[0][0]+(q[1][0]-q[0][0])*t),y=Math.round(q[0][1]+(q[1][1]-q[0][1])*t-h1*.11);if(x<0||y<0||x>=c.width||y>=c.height)continue;var i=(y*c.width+x)*4;if(D[i+2]>50&&D[i+2]>D[i]*1.4&&D[i+2]>D[i+1]*1.12)n++}return n/19}
  var B=[mx*z,my*z,(mx+bw)*z,(my+bh)*z],w=B[2]-B[0],h=B[3]-B[1],best=null,q,s;
@@ -62,8 +82,9 @@ function cantos(img,cx){var bw=cx[2]-cx[0],bh=cx[3]-cx[1],mx=bw*.22,my=bh*.3,sx=
   var x0=Math.min(q[0][0],q[3][0]),x1=Math.max(q[1][0],q[2][0]),y0=Math.min(q[0][1],q[1][1]),y1=Math.max(q[2][1],q[3][1]),e=Math.abs(x0-B[0])/w+Math.abs(x1-B[2])/w+Math.abs(y0-B[1])/h+Math.abs(y1-B[3])/h;
   var h1=q[3][1]-q[0][1],h2=q[2][1]-q[1][1],lt=Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1]);if(h1<8||h2<8||lt<20)return-1e9;var rz=lt/((h1+h2)/2),pr=rz>3.15?(rz-3.15)*2:rz<1.5?1.5-rz:0,tp=(q[1][1]-q[0][1])/(q[1][0]-q[0][0]),bt=(q[2][1]-q[3][1])/(q[2][0]-q[3][0]);
   return f-26*azulFora(q)-38*e-20*pr-30*Math.abs(tp-bt)-14*Math.abs(Math.log(h1/h2))}
- for(var k=-9;k<=9;k++)for(var v=-1;v<=1;v++){var t=k*.06,al=h-Math.abs(t)*w;if(al<h*.32)continue;var u=v*.12*al;q=t>=0?[[B[0]+Math.max(0,-u),B[1]],[B[2]-Math.max(0,u),B[1]+t*w],[B[2]-Math.max(0,-u),B[3]],[B[0]+Math.max(0,u),B[3]-t*w]]:[[B[0]+Math.max(0,-u),B[1]-t*w],[B[2]-Math.max(0,u),B[1]],[B[2]-Math.max(0,-u),B[3]+t*w],[B[0]+Math.max(0,u),B[3]]];
-  s=nota(q);if(!best||s>best.s)best={s:s,q:q}}
+ var mx0=(B[0]+B[2])/2,my0=(B[1]+B[3])/2,cand=[];for(var mm=-.42;mm<=.421;mm+=.035){var F=[],ys=[];for(var y=my0-h*.72;y<=my0+h*.72;y+=2){ys.push(y);F.push(forca(g,[B[0]+w*.06,y+mm*(B[0]+w*.06-mx0)],[B[2]-w*.06,y+mm*(B[2]-w*.06-mx0)]))}
+  for(var a=0;a<ys.length;a++)for(var b=a+4;b<ys.length;b++){var al=ys[b]-ys[a];if(al<w*.17||al>w*.62)continue;var no=F[a]+F[b]-34*Math.abs(al+Math.abs(mm)*w-h)/h-8*Math.abs((ys[a]+ys[b])/2-my0)/h;cand.push([no,mm,ys[a],ys[b]])}}
+ cand.sort(function(a,b){return b[0]-a[0]});cand.slice(0,40).forEach(function(k){var tp=function(x){return k[2]+k[1]*(x-mx0)},bs=function(x){return k[3]+k[1]*(x-mx0)};for(var e=-.36;e<=.361;e+=.09){var al=k[3]-k[2];[-5,0,5].forEach(function(dl){[-5,0,5].forEach(function(dr){var x0=B[0]+Math.max(0,-e*al)+dl,x1=B[2]-Math.max(0,e*al)+dr;q=[[x0,tp(x0)],[x1,tp(x1)],[x1+e*al,bs(x1+e*al)],[x0+e*al,bs(x0+e*al)]];s=nota(q);if(!best||s>best.s)best={s:s,q:q}})})}});
  q=best.q.map(function(p){return p.slice()});s=best.s;
  [9,5,3,2,1].forEach(function(p){for(var r=0;r<14;r++){var m=false;var mv=[];for(var i=0;i<4;i++)mv.push([[i,1,0]],[[i,-1,0]],[[i,0,1]],[[i,0,-1]]);[[0,1],[3,2],[0,3],[1,2]].forEach(function(e){mv.push([[e[0],0,1],[e[1],0,1]],[[e[0],0,-1],[e[1],0,-1]],[[e[0],1,0],[e[1],1,0]],[[e[0],-1,0],[e[1],-1,0]])});
    mv.forEach(function(l){l.forEach(function(d){q[d[0]][0]+=d[1]*p;q[d[0]][1]+=d[2]*p});var n=nota(q);if(n>s+1e-3){s=n;m=true}else l.forEach(function(d){q[d[0]][0]-=d[1]*p;q[d[0]][1]-=d[2]*p})});if(!m)break}});
@@ -86,7 +107,7 @@ function homo(q,w,h){var s=[[0,0],[w,0],[w,h],[0,h]],M=[],i,j,k;for(i=0;i<4;i++)
  return M.map(function(r,i){return r[8]/r[i]})}
 function cresce(q,f){var cx=0,cy=0;q.forEach(function(p){cx+=p[0]/4;cy+=p[1]/4});return q.map(function(p){return[cx+(p[0]-cx)*f,cy+(p[1]-cy)*f]})}
 /* cola a placa de cortesia por cima da real, na mesma inclinação e com a luz da foto */
-function cobre(c,q0){var q=cresce(q0,1.075),x0=1e9,y0=1e9,x1=0,y1=0;q.forEach(function(p){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});x0=Math.max(0,Math.floor(x0)-2);y0=Math.max(0,Math.floor(y0)-2);x1=Math.min(c.width,Math.ceil(x1)+2);y1=Math.min(c.height,Math.ceil(y1)+2);
+function cobre(c,q0){var q=cresce(q0,1.085),x0=1e9,y0=1e9,x1=0,y1=0;q.forEach(function(p){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});x0=Math.max(0,Math.floor(x0)-2);y0=Math.max(0,Math.floor(y0)-2);x1=Math.min(c.width,Math.ceil(x1)+2);y1=Math.min(c.height,Math.ceil(y1)+2);
  var w=x1-x0,h=y1-y0;if(w<4||h<4)return;var ctx=c2(c,true),D=ctx.getImageData(x0,y0,w,h),d=D.data,art=placaArte()[w>620?0:1],aw=art.width,ah=art.height,S=c2(art,true).getImageData(0,0,aw,ah).data,H=homo(q,aw,ah);
  var hi=[],i,j;var Hq=homo(q0,1,1);for(j=0;j<h;j+=2)for(i=0;i<w;i+=2){var X=i+x0,Y=j+y0,z=Hq[6]*X+Hq[7]*Y+1,u=(Hq[0]*X+Hq[1]*Y+Hq[2])/z,v=(Hq[3]*X+Hq[4]*Y+Hq[5])/z;if(u>.04&&u<.96&&v>.32&&v<.94){var k=(j*w+i)*4;hi.push([d[k]+d[k+1]+d[k+2],d[k],d[k+1],d[k+2]])}}
  var L=[1,1,1];if(hi.length>30){hi.sort(function(a,b){return b[0]-a[0]});var n=Math.max(8,hi.length*.3|0),s=[0,0,0];for(i=0;i<n;i++){s[0]+=hi[i][1];s[1]+=hi[i][2];s[2]+=hi[i][3]}var md=(s[0]+s[1]+s[2])/3/n;L=s.map(function(t){var c=t/n/247;return Math.min(1,Math.max(.74,c*.8+md/247*.2))})}
@@ -113,22 +134,27 @@ function junta(ac,m,r,R,w,h,esp){var sx=(R[2]-R[0])/w,sy=(R[3]-R[1])/h,kx=Q/(r[2
 A.revela=async function(f,o){var i=await A.abre(f),c=cv((o.R[2]-o.R[0])*o.k,(o.R[3]-o.R[1])*o.k);c2(c,true).drawImage(i,-o.R[0]*o.k,-o.R[1]*o.k,i.naturalWidth*o.k,i.naturalHeight*o.k);if(typeof f!=='string'){URL.revokeObjectURL(i.src);i.src=''}return c};
 /* versão pequena para os leitores: 3 milhões de pontos */
 A.pequena=async function(f){var i=await A.abre(f),c=A.normal(i,3.1e6);c.W=i.naturalWidth;c.H=i.naturalHeight;if(typeof f!=='string'){URL.revokeObjectURL(i.src);i.src=''}return c};
-/* devolve o carro solto do fundo, no tamanho do 4K, com a borda pronta */
-A.recorta=async function(f,passo,achou,p,pls){passo=passo||function(){};p=p||await A.pequena(f);
- /* a placa vem antes, com o leitor sozinho na memória; depois ele sai e entra o do carro */
- if(!pls){passo('placa');pls=await A.lerPlacas(p);A.fecharIA()}if(achou&&pls[0])achou(pls[0].txt);var w=p.width,h=p.height,z=p.W/w,i;
+/* 1ª parte: onde está o carro, o contorno e os cantos da placa. Só usa a versão pequena; o resultado cabe em 1 MB e pode ser guardado */
+var GW=1024,GH=1024;
+A.acha=async function(p,pls,op){op=op||{};var passo=op.passo||function(){},w=p.width,h=p.height,z=p.W/w,i;
  var m=cv(64,64),mx=c2(m,true);mx.drawImage(p,0,0,64,64);var a=mx.getImageData(0,0,64,64).data,vaz=0;for(i=3;i<a.length;i+=4)if(a[i]<8)vaz++;
- var o={pronto:vaz>200},b,m1;if(!o.pronto)passo('carro');
+ var o={pronto:vaz>200},b,m1,md=null;if(!o.pronto)passo('carro');
  if(o.pronto){var pd=c2(p,true).getImageData(0,0,w,h).data,al=new Uint8Array(w*h);for(i=0;i<al.length;i++)al[i]=pd[i*4+3];b=caixa(al,w,h,60);if(!b)throw new Error('Essa imagem está vazia');b=[b.x0,b.y0,b.x1,b.y1]}
  else{m1=await olha(p,[0,0,w,h]);b=caixa(limpa(m1,Q,Q),Q,Q,127);if(!b)throw new Error('Não achei o carro nessa foto');b=[b.x0*w/Q,b.y0*h/Q,b.x1*w/Q,b.y1*h/Q]}
  var lw=b[2]-b[0],lh=b[3]-b[1],cor=function(px,py){return[Math.max(0,b[0]-lw*px),Math.max(0,b[1]-lh*py),Math.min(w,b[2]+lw*px),Math.min(h,b[3]+lh*py)].map(Math.round)},R=cor(.06,.08);
- if(!o.pronto){passo('perto');var r3=cor(.06,.30),m2=await olha(p,R),m3=await olha(p,r3,true),GW=1024,GH=1024,ac=new Float32Array(GW*GH);junta(ac,m1,[0,0,w,h],R,GW,GH);junta(ac,m2,R,R,GW,GH);junta(ac,m3,r3,R,GW,GH,true);var md=new Uint8Array(GW*GH);for(i=0;i<md.length;i++)md[i]=ac[i]/3+.5;md=limpa(md,GW,GH)}
- A.fecharIA();var serve=function(q){var x=(q.cx[0]+q.cx[2])/2,y=(q.cx[1]+q.cx[3])/2;return x>b[0]&&x<b[2]&&y>b[1]+lh*.25&&y<b[3]&&(q.cx[2]-q.cx[0])>lw*.05&&(q.txt.length>4||q.conf>.6)};o.placas=pls.filter(serve);if(!o.placas.length){o.placas=(await A.lerPlacas(p,R)).filter(serve);A.fecharIA();if(achou&&o.placas[0])achou(o.placas[0].txt)}
- var pl=o.placas[0];o.q=pl?cantos(p,pl.cx).map(function(q){return[q[0]*z,q[1]*z]}):null; 
- passo('borda');o.R=R.map(function(v){return Math.round(v*z)});o.R[2]=Math.min(p.W,o.R[2]);o.R[3]=Math.min(p.H,o.R[3]);var RW=o.R[2]-o.R[0],RH=o.R[3]-o.R[1];o.k=Math.min(LARG/(lw*z),1800/RH,2600/RW);o.nitido=1/o.k;p.width=p.height=1;
- o.foto=await A.revela(f,o);var W2=o.foto.width,H2=o.foto.height;
+ if(!o.pronto){passo('perto');var ac=new Float32Array(GW*GH),nv=1;junta(ac,m1,[0,0,w,h],R,GW,GH);m1=await olha(p,R);if(op.leve){ac.fill(0);nv=0}junta(ac,m1,R,R,GW,GH);nv++;if(!op.leve){var r3=cor(.06,.30);m1=await olha(p,r3,true);junta(ac,m1,r3,R,GW,GH,true);nv++}
+  md=new Uint8Array(GW*GH);for(i=0;i<md.length;i++)md[i]=ac[i]/nv+.5;ac=m1=null;md=limpa(md,GW,GH)}
+ A.fecharIA();var serve=function(q){var x=(q.cx[0]+q.cx[2])/2,y=(q.cx[1]+q.cx[3])/2;return x>b[0]&&x<b[2]&&y>b[1]+lh*.25&&y<b[3]&&(q.cx[2]-q.cx[0])>lw*.05&&(q.txt.length>4||q.conf>.6)},pk=pls.filter(serve);if(!pk.length){pk=(await A.lerPlacas(p,R)).filter(serve);A.fecharIA()}
+ o.placas=pk;o.txt=pk[0]?pk[0].txt:'';o.q=pk[0]?cantos(p,pk[0].cx).map(function(q){return[q[0]*z,q[1]*z]}):null;
+ o.R=R.map(function(v){return Math.round(v*z)});o.R[2]=Math.min(p.W,o.R[2]);o.R[3]=Math.min(p.H,o.R[3]);var RW=o.R[2]-o.R[0],RH=o.R[3]-o.R[1];o.k=Math.min(LARG/(lw*z),1800/RH,2600/RW);o.nitido=1/o.k;o.md=md;return o};
+/* 2ª parte: a foto original entra só aqui, já no tamanho e no lugar certos */
+A.monta=async function(f,st,md){var o={R:st.R,k:st.k,q:st.q,pronto:st.pronto,nitido:st.nitido,placas:st.placas||[]},i;o.foto=await A.revela(f,o);var W2=o.foto.width,H2=o.foto.height;
  if(o.pronto){var fd=c2(o.foto,true).getImageData(0,0,W2,H2).data;o.m=new Uint8Array(W2*H2);for(i=0;i<o.m.length;i++)o.m[i]=fd[i*4+3]}else o.m=aumenta(md,GW,GH,W2,H2);
  A.acaba(o);return o};
+/* tudo de uma vez: usado nos testes */
+A.recorta=async function(f,passo,achou,p,pls){passo=passo||function(){};p=p||await A.pequena(f);if(!pls){passo('placa');pls=await A.lerPlacas(p);A.fecharIA()}var st=await A.acha(p,pls,{passo:passo});if(achou&&st.txt)achou(st.txt);p.width=p.height=1;passo('borda');return A.monta(f,st,st.md)};
+/* cantos da placa mais perto de onde ela já estava marcada: conserta os anúncios guardados pela versão antiga */
+A.replaca=async function(f,q){var p=await A.pequena(f),z=p.W/p.width,cx=(q[0][0]+q[2][0])/2/z,cy=(q[0][1]+q[2][1])/2/z,l=await A.lerPlacas(p);A.fecharIA();l=l.filter(function(b){var w=b.cx[2]-b.cx[0];return Math.abs((b.cx[0]+b.cx[2])/2-cx)<w*.8&&Math.abs((b.cx[1]+b.cx[3])/2-cy)<w*.8});var r=l[0]?cantos(p,l[0].cx).map(function(v){return[v[0]*z,v[1]*z]}):null;p.width=p.height=1;return r};
 /* quanto vermelho de lanterna há em volta da placa: separa traseira de frente */
 A.lanterna=function(p,cx){var w=cx[2]-cx[0],h=cx[3]-cx[1],x0=Math.max(0,cx[0]-w*4.5),y0=Math.max(0,cx[1]-h*4),x1=Math.min(p.width,cx[2]+w*4.5),y1=Math.min(p.height,cx[3]+h*2),c=pedaco(p,x0,y0,x1-x0,y1-y0,200,100),d=c2(c,true).getImageData(0,0,200,100).data,n=0;for(var i=0;i<d.length;i+=4)if(d[i]>95&&d[i]>d[i+1]*1.9&&d[i]>d[i+2]*1.7)n++;return n/20000};
 /* borda lisa, sem halo do fundo antigo, e a placa por cima */

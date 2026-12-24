@@ -1700,7 +1700,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=375; var APP_DATE='24/12/2026';
+var APP_VER=376; var APP_DATE='24/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -17859,23 +17859,30 @@ try{if(S)render()}catch(e){}
 })();
 </script>
 <style id="g373Css">
-/* ===== v373: anúncio de carro parado ===== */
+/* ===== v376: anúncio de carro parado, em página própria ===== */
 #gAn{position:fixed;inset:0;z-index:100000;background:#07080A;color:#F2F3F4}
 #gAn .es{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;font-size:16px;color:#B8BAC1}
 #gAn .es button{min-height:48px;padding:0 24px;border:0;border-radius:99px;background:rgba(255,255,255,.12);color:#F2F3F4;font:600 16px -apple-system,system-ui,sans-serif}
 </style>
 <script id="g373js">
-/* ===== v373 (Hudson 23/12): ANÚNCIO DE CARRO PARADO =====
-   Mora na pasta anuncio/ e só é baixado quando alguém abre. Lê o cadastro do carro deste aparelho e não grava nada nele:
-   as fotos ficam num canto próprio do aparelho (IndexedDB guimas-anuncio) e não entram na nuvem nem no backup. */
+/* ===== v376 (Hudson 24/12): ANÚNCIO DE CARRO PARADO =====
+   Mora em anuncio/, numa página separada: com o Gestão aberto por baixo faltava memória e o iPhone fechava o app.
+   Aqui só se monta a lista de carros (nome, placa, cor, motor; nunca nome de motorista) e se troca de página.
+   Nada do cadastro é alterado; fotos e anúncios ficam num canto próprio do aparelho (IndexedDB guimas-anuncio), fora da nuvem e do backup. */
 (function(){
 var E=function(i){return document.getElementById(i)};
-function fecha(){var x=E('gAn');if(x)x.remove();window._gAn=null}
-var nv=0;window.anAbre=function(pk){if(E('gAn'))return;if(pk&&!S.carros[pk]){toast('Carro não encontrado');return}try{document.activeElement&&document.activeElement.blur()}catch(e){}
- var h=document.createElement('div');h.id='gAn';h.setAttribute('role','dialog');h.setAttribute('aria-label','Anúncio de carro');h.innerHTML='<div class="es"><span>Abrindo…</span><button type="button">Voltar</button></div>';document.body.appendChild(h);h.querySelector('button').onclick=fecha;
- import('./anuncio/painel.js?v='+APP_VER+(nv?'&n='+nv:'')).then(function(M){if(!h.isConnected)return;var r=h.attachShadow({mode:'open'});window._gAn=M.abre({raiz:r,S:S,pk:pk||'',F:{nomeTela:nomeTela,fmtPlaca:fmtPlaca,temGnv:temGnv,emp:g2EmpAtivo},sai:fecha})}).catch(function(e){nv++;try{console.error(e)}catch(_){}if(h.isConnected&&!h.shadowRoot)h.querySelector('span').textContent='Precisa de internet para abrir pela primeira vez.'})};
-/* com o anúncio aberto o app não se atualiza sozinho */
-var oSR=window.safeToReload;window.safeToReload=safeToReload=function(){return E('gAn')?false:oSR.apply(this,arguments)};
+/* caiu no meio de um recorte: volta direto para lá, que continua de onde parou */
+try{var q=JSON.parse(localStorage.getItem('gcAnVida')||'null');if(q&&q.q&&(q.n||0)<4&&Date.now()-q.t<180000&&localStorage.getItem('gcAnFrota')){location.replace('anuncio/index.html?v='+APP_VER);return}}catch(e){}
+function frota(){var o={};Object.keys(S.carros||{}).forEach(function(k){var c=S.carros[k];if(!c)return;o[k]={nome:c.nome||'',tela:nomeTela(c),placa:c.placa||k,ano:c.ano||'',modeloCRLV:c.modeloCRLV||'',motor:c.motor||'',combustivel:c.combustivel||'',cor:c.cor||'',status:c.status||'',oficinaDesde:c.oficinaDesde?1:0,motorista:c.motorista?1:0,gnv:temGnv(c)?1:0,emp:g2EmpAtivo(c)?1:0}});return{t:Date.now(),carros:o}}
+window.anAbre=function(pk){if(E('gAn'))return;if(pk&&!S.carros[pk]){toast('Carro não encontrado');return}try{document.activeElement&&document.activeElement.blur()}catch(e){}
+ var h=document.createElement('div');h.id='gAn';h.innerHTML='<div class="es"><span>Abrindo…</span><button type="button">Voltar</button></div>';document.body.appendChild(h);h.querySelector('button').onclick=function(){h.remove()};
+ var t0=Date.now();Promise.all(['index.html','painel.js','motor.js'].map(function(a){return fetch('anuncio/'+a+'?v='+APP_VER).then(function(r){if(!r.ok)throw new Error(r.status)})})).then(function vai(){if(!h.isConnected)return;
+  /* gravação na nuvem em andamento termina antes de trocar de página; o que está no aparelho já está salvo */
+  if(typeof GSYNC!=='undefined'&&GSYNC&&GSYNC.pushInFlight&&Date.now()-t0<6000)return setTimeout(vai,200);
+  try{localStorage.setItem('gcAnFrota',JSON.stringify(frota()));sessionStorage.setItem('gcAnIr',JSON.stringify({pk:pk||''}));sessionStorage.setItem('gcAnVolta',JSON.stringify({aba:TAB,t:Date.now()}))}catch(e){h.querySelector('span').textContent='O aparelho está sem espaço para abrir.';return}
+  location.replace('anuncio/index.html?v='+APP_VER)}).catch(function(e){try{console.error(e)}catch(_){}if(h.isConnected)h.querySelector('span').textContent='Precisa de internet para abrir pela primeira vez.'})};
+/* na volta, cai na mesma aba */
+try{var v=JSON.parse(sessionStorage.getItem('gcAnVolta')||'null');sessionStorage.removeItem('gcAnVolta');if(v&&[0,3,4,5,6].indexOf(v.aba)>=0)window.addEventListener('load',function(){setTimeout(function(){try{if(TAB!==v.aba)go(v.aba)}catch(e){}},60)})}catch(e){}
 })();
 </script>
 <style id="g368Css">

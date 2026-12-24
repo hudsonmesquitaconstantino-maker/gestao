@@ -10,7 +10,10 @@ async function arq(n){var c=null;try{caches.delete('guimas-anuncio-v1');c=await 
  return await r.arrayBuffer()}
 /* um leitor por vez na memória: abre, usa e solta */
 var AT=null;
-async function roda(n,t){if(!AT||AT.n!==n){await solta();AT={n:n,s:await ort.InferenceSession.create(new Uint8Array(await arq(n)),{executionProviders:['wasm'],graphOptimizationLevel:n==='carro512.onnx'?'disabled':'all',enableCpuMemArena:false,enableMemPattern:false})}}
+async function roda(n,t){if(!AT||AT.n!==n){await solta();var o={executionProviders:['wasm'],graphOptimizationLevel:'all',enableCpuMemArena:false,enableMemPattern:false},b;
+ /* recorte: o desenho da rede vem separado dos pesos, e os pesos entram uma vez só na memória */
+ if(n==='carro512.onnx'){o.graphOptimizationLevel='disabled';o.extra={session:{disable_prepacking:'1'}};o.externalData=[{path:n,data:new Uint8Array(await arq(n))}];b=new Uint8Array(await arq('mapa512.onnx'))}else b=new Uint8Array(await arq(n));
+ AT={n:n,s:await ort.InferenceSession.create(b,o)};o=b=null}
  var s=AT.s,f={};f[s.inputNames[0]]=t;var r=await s.run(f);return r[s.outputNames[0]]}
 async function solta(){if(AT){var s=AT.s;AT=null;try{await s.release()}catch(e){}}}
 /* px: RGBA quadrado n×n */

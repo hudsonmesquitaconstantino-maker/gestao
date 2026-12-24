@@ -1,4 +1,5 @@
-/* Anúncio de carro disponível: tela do Gestão. As fotos ficam só neste aparelho; nada vai para a nuvem e nenhum dado do carro é alterado. */
+/* Anúncio de carro disponível: página própria do Gestão. As fotos e os anúncios ficam só neste aparelho; nada vai para a nuvem e nenhum dado do carro é alterado.
+   Cada passo é guardado antes do próximo: se o iPhone fechar o app no meio, na volta continua de onde parou. */
 const BASE=new URL('./',import.meta.url).href,VER=new URL(import.meta.url).searchParams.get('v')||'';
 const CSS=`
 :host{all:initial;color-scheme:dark;--ink:#F2F3F4;--soft:#B8BAC1;--mudo:#9A9DA6;--fio:rgba(255,255,255,.09);--sup:rgba(255,255,255,.075);--am:#E8C07A}
@@ -28,9 +29,12 @@ header div{flex:1}header b{display:block;font-size:19px;line-height:1.2;letter-s
 .jan label.c{display:block;font-size:14px;color:var(--soft);margin:12px 0 5px}.jan input.t{width:100%;min-height:50px;border-radius:14px;border:0;background:rgba(255,255,255,.09);color:#fff;font:16px -apple-system,system-ui,sans-serif;padding:0 14px}.jan .pri{width:100%;margin-top:18px}
 .ed{position:fixed;inset:0;z-index:15;background:#07080A;display:flex;flex-direction:column}.ed .tp{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 8px) 14px 8px}.ed .tp p{flex:1;margin:0;font-size:14.5px;color:var(--soft);line-height:1.3}.ed canvas{flex:1;width:100%;min-height:0;touch-action:none;display:block}.ed .bx{display:flex;gap:8px;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 12px)}.ed .bx button{flex:1;min-height:50px;border-radius:16px;background:var(--sup);font-weight:600;font-size:15px}.ed .bx [aria-pressed=true]{background:#F2F3F4;color:#0B0C0E}.ed .pri{min-height:46px;padding:0 20px;font-size:15.5px}
 #av{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:30;max-width:592px;margin:0 auto;padding:14px 18px;border-radius:18px;background:#F2F3F4;color:#0B0C0E;font-size:15.5px;font-weight:550;line-height:1.35;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.lar{width:100%}.sec{margin:24px 2px 10px;font-size:19px;font-weight:700;letter-spacing:-.02em}.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 10px;align-items:start}.gal button{text-align:left;display:block}.gal i{display:grid;place-items:center;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:var(--sup);color:var(--mudo)}.gal .sem i{background:none;border:1.5px dashed rgba(255,255,255,.26)}.gal img{width:100%;height:100%;object-fit:cover;display:block}.gal b{display:block;font-size:14.5px;font-weight:600;line-height:1.22;margin-top:7px}.gal small{display:block;font-size:13px;color:var(--soft);line-height:1.3}
+.cont{display:flex;align-items:center;gap:13px;width:100%;text-align:left;min-height:76px;padding:10px 14px 10px 10px;border-radius:20px;background:#F2F3F4;color:#0B0C0E;margin-bottom:12px}.cont canvas,.cont img{width:74px;height:56px;border-radius:12px;object-fit:cover;flex:none}.cont span{flex:1}.cont b{display:block;font-size:16.5px;font-weight:650;line-height:1.2}.cont small{display:block;font-size:14px;color:#4A4D55;line-height:1.3}.cont svg{width:18px;flex:none}
+.lar.b2{background:var(--sup);color:var(--ink)}.lug img{width:100%;height:100%;object-fit:cover}
 [hidden]{display:none!important}@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
-const I={x:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',se:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',ok:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>',
+const I={vt:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',x:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',se:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',ok:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>',
  foto:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.500 16l4.500-4 4 3.500 3-2.500 5.500 4.500"/><circle cx="15.500" cy="9.500" r="1.300"/></svg>',placa:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="7" width="19" height="10" rx="2"/><path d="M2.500 10h19M7 13.700h10"/></svg>',
  borr:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15.500l9-9a2 2 0 012.800 0l3.700 3.700a2 2 0 010 2.800L13 19.500H8zM9 10.500l6.500 6.500M8 19.500h12"/></svg>',txt:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg>',vol:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3"/></svg>',
  car:'<img class="car" alt="" src="'+BASE+'guia.webp">'};
@@ -38,6 +42,9 @@ const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 /* ---------- guardado no aparelho ---------- */
 let _db=null;function db(){return _db||(_db=new Promise((s,f)=>{const r=indexedDB.open('guimas-anuncio',1);r.onupgradeneeded=()=>r.result.createObjectStore('carros');r.onsuccess=()=>s(r.result);r.onerror=()=>f(r.error)}))}
 async function idb(m,k,v){const d=await db();return new Promise((s,f)=>{const t=d.transaction('carros',m==='get'||m==='keys'?'readonly':'readwrite'),o=t.objectStore('carros'),r=m==='get'?o.get(k):m==='keys'?o.getAllKeys():m==='put'?o.put(v,k):o.delete(k);if(m==='get'||m==='keys')r.onsuccess=()=>s(r.result);else t.oncomplete=()=>s();r.onerror=t.onerror=t.onabort=()=>f(r.error||t.error)})}
+async function idbTudo(poe,tira){const d=await db();return new Promise((s,f)=>{const t=d.transaction('carros','readwrite'),o=t.objectStore('carros');poe.forEach(p=>o.put(p[1],p[0]));(tira||[]).forEach(k=>o.delete(k));t.oncomplete=()=>s();t.onerror=t.onabort=()=>f(t.error)})}
+/* carro: ficha leve na placa; foto original (~a), contorno (~k) e miniatura (~m) em gavetas próprias, para abrir a galeria sem ler tudo */
+const gav=(t,k,x)=>'~'+t+'|'+k+(x?'|'+x:''),OBRA='~obra',DEOBRA=k=>/^~[opz]\|/.test(k)||k===OBRA;
 /* guarda os bytes, não o arquivo: nem todo Safari aceita arquivo no banco do aparelho */
 const bytes=async b=>({b:await new Response(b).arrayBuffer(),t:b.type||'image/jpeg'}),volta=x=>new Blob([x.b],{type:x.t});
 let _m=null;function motor(){return _m||(_m=new Promise((s,f)=>{if(window.Anuncio&&window.Anuncio.story)return s(window.Anuncio);const e=document.createElement('script');e.src=BASE+'motor.js?v='+VER;e.onload=()=>{window.Anuncio.BASE=BASE;window.Anuncio.VER=VER;s(window.Anuncio)};e.onerror=()=>{_m=null;f(new Error('Precisa de internet para abrir pela primeira vez.'))};document.head.appendChild(e)}))}
@@ -56,38 +63,77 @@ const COR=[['ouro','#F2A900','Amarelo'],['verde','#007F80','Verde'],['azul','#14
 
 export function abre({raiz,S,pk,F,sai}){
  raiz.innerHTML='<style>'+CSS+'</style><div id="rolo"><header><button class="rd" id="sai" aria-label="Fechar">'+I.x+'</button><div id="cab"></div></header><main id="c"></main></div><div id="z"></div><div id="av" role="status" hidden></div>';
- const $=s=>raiz.querySelector(s),C=$('#c'),Z=$('#z');let A=null,vivo=true,modo=pk?'um':'um',aba='fora',R=null,arqs=null,tmp=0,vez=0,marc=null;
+ const $=s=>raiz.querySelector(s),C=$('#c'),Z=$('#z');let A=null,vivo=true,modo='casa',aba='fora',R=null,OB=null,TK=0,arqs=null,tmp=0,vez=0,marc=null;
  const nome=k=>{const c=S.carros[k];return c?F.nomeTela(c):''},plk=k=>F.fmtPlaca((S.carros[k]||{}).placa||k),livre=k=>{const c=S.carros[k];return c&&c.status==='parado'&&!c.oficinaDesde&&!F.emp(c)};
  const chaves=()=>Object.keys(S.carros).filter(k=>{const c=S.carros[k];return c&&c.status!=='pessoal'}).sort((a,b)=>(livre(b)-livre(a))||nome(a).localeCompare(nome(b)));
- $('#sai').onclick=()=>{vivo=false;clearTimeout(tmp);vida(0);if(A)A.fecharIA();sai()};
+ const cede=()=>{if(gl){clearTimeout(gl);gl=0;salvaTudo()}return fila};
+ $('#sai').onclick=async()=>{clearTimeout(tmp);vez++;if(modo!=='casa'){TK++;vida(0);if(A)A.fecharIA();cede();R=null;modo='casa';desenha();return}vivo=false;vida(0);if(A)A.fecharIA();try{await Promise.race([cede(),new Promise(s=>setTimeout(s,4000))])}catch(e){}sai()};
  let avT=0;const aviso=t=>{const a=$('#av');a.textContent=t;a.hidden=false;clearTimeout(avT);avT=setTimeout(()=>{a.hidden=true},5200)};
  const erro=e=>{try{console.error(e)}catch(_){}aviso(String(e&&e.message||e))};
  function novo(k){return{pk:k||'',o:null,tras:null,painel:null,foco:null,cor:'',at:0}}
  function sorteiaCor(k){const c=S.carros[k]||{};if(/azul/i.test(c.cor||''))return'ouro';if(/verde/i.test(c.cor||''))return'ouro';const l=chaves();return COR[Math.max(0,l.indexOf(k))%3][0]}
  /* ---- guardar e reabrir: foto original + contorno, sem perder nada ---- */
- async function guardaCarro(o,arq){const A=await motor(),c=A.cv(o.foto.width,o.foto.height),x=A.c2(c),d=x.createImageData(c.width,c.height);for(let i=0;i<o.m.length;i++){d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=o.m[i];d.data[i*4+3]=255}x.putImageData(d,0,0);
-  return{v:2,arq:await bytes(arq),m:await bytes(await A.blob(c)),R:o.R,k:o.k,q:o.q,semPlaca:!!o.semPlaca,pronto:!!o.pronto,mexeu:o.mexeu||0,w:c.width,h:c.height}}
- async function abreCarro(g){if(g.v!==2)throw new Error('antigo');const A=await motor(),arq=volta(g.arq),o={R:g.R,k:g.k,q:g.q,semPlaca:g.semPlaca,pronto:g.pronto,mexeu:g.mexeu,nitido:1/g.k,arq};o.foto=await A.revela(arq,o);const w=o.foto.width,h=o.foto.height,
-  mi=await A.abre(volta(g.m)),c=A.cv(w,h),x=A.c2(c,true);x.drawImage(mi,0,0,w,h);const d=x.getImageData(0,0,w,h).data;o.m=new Uint8Array(w*h);for(let i=0;i<o.m.length;i++)o.m[i]=d[i*4];c.width=c.height=1;A.acaba(o);return o}
- async function mini(o){const k=Math.min(1,900/(o.b.x1-o.b.x0)),w=(o.b.x1-o.b.x0)*k,h=(o.b.y1-o.b.y0)*k,c=A.cv(w+8,h+8);A.c2(c).drawImage(o.c,o.b.x0,o.b.y0,o.b.x1-o.b.x0,o.b.y1-o.b.y0,4,4,w,h);return{f:await bytes(await A.blob(c)),b:{x0:4,y0:4,x1:4+w,y1:4+h},fundo:o.fundo.map(p=>[4+(p[0]-o.b.x0)*k,4+(p[1]-o.b.y0)*k])}}
- let fila=Promise.resolve();function salvaTudo(){const r=R;return fila=fila.then(()=>grava(r))}
- async function grava(r){if(!r||!r.pk||!r.o)return;try{const g={cor:r.cor,at:Date.now(),foco:r.foco,dest:r.dest||'',fora:await guardaCarro(r.o,r.o.arq),mini:await mini(r.o)};if(r.tras)g.tras=await guardaCarro(r.tras,r.tras.arq);if(r.painel)g.painel=await bytes(r.painel.arq);await idb('put',r.pk,g);MINI[r.pk]=null}catch(e){try{console.error(e)}catch(_){}aviso('Não coube guardar a foto no aparelho, mas dá para salvar o anúncio normalmente.')}}
- const MINI={};async function pegaMini(k){if(MINI[k])return MINI[k];const g=await idb('get',k);if(!g||!g.mini)return null;const i=await A.abre(volta(g.mini.f));i.width=i.naturalWidth;i.height=i.naturalHeight;return MINI[k]={c:i,b:g.mini.b,fundo:g.mini.fundo,url:i.src}}
+ async function contorno(o){const c=A.cv(o.foto.width,o.foto.height),x=A.c2(c),d=x.createImageData(c.width,c.height);for(let i=0;i<o.m.length;i++){d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=o.m[i];d.data[i*4+3]=255}x.putImageData(d,0,0);const b=await bytes(await A.blob(c));c.width=c.height=1;return b}
+ const ficha=o=>({R:o.R,k:o.k,q:o.q,semPlaca:!!o.semPlaca,pronto:!!o.pronto,mexeu:o.mexeu||0,w:o.foto.width,h:o.foto.height,pv:2});
+ async function abreCarro(g,k,x){const a=await idb('get',gav('a',k,x)),mk=await idb('get',gav('k',k,x));if(!a||!mk)throw new Error('Este anúncio ficou incompleto. Escolha a foto de novo.');
+  const arq=volta(a),o={R:g.R,k:g.k,q:g.q,semPlaca:g.semPlaca,pronto:g.pronto,mexeu:g.mexeu,nitido:1/g.k,arq};let mudou=0;
+  if(!g.pv&&g.q&&!g.semPlaca){const e=C.querySelector('.vaz p');if(e)e.textContent='Acertando a placa…';try{const q=await A.replaca(arq,g.q);if(q){o.q=q;mudou=1}}catch(e){}}
+  o.foto=await A.revela(arq,o);const w=o.foto.width,h=o.foto.height,mi=await A.abre(volta(mk)),c=A.cv(w,h),y=A.c2(c,true);y.drawImage(mi,0,0,w,h);URL.revokeObjectURL(mi.src);const d=y.getImageData(0,0,w,h).data;o.m=new Uint8Array(w*h);for(let i=0;i<o.m.length;i++)o.m[i]=d[i*4];c.width=c.height=1;A.acaba(o);o.mudou=mudou;return o}
+ async function mini(o){const k=Math.min(1,900/(o.b.x1-o.b.x0)),w=(o.b.x1-o.b.x0)*k,h=(o.b.y1-o.b.y0)*k,c=A.cv(w+8,h+8);A.c2(c).drawImage(o.c,o.b.x0,o.b.y0,o.b.x1-o.b.x0,o.b.y1-o.b.y0,4,4,w,h);const f=await bytes(await A.blob(c));c.width=c.height=1;return{f,b:{x0:4,y0:4,x1:4+w,y1:4+h},fundo:o.fundo.map(p=>[4+(p[0]-o.b.x0)*k,4+(p[1]-o.b.y0)*k])}}
+ const jpg=(c,q)=>new Promise((s,f)=>c.toBlob(b=>b?s(b):f(new Error('Não deu para guardar')),'image/jpeg',q||.88));
+ async function capa(o,k,cor){const c=A.story(o,Object.assign(info0(k)),cor,360),b=await bytes(await jpg(c));c.width=c.height=1;return b}
+ let fila=Promise.resolve(),gl=0;function salvaTudo(fim){const r=R;return fila=fila.then(()=>grava(r,fim))}
+ function guardaLogo(){clearTimeout(gl);gl=setTimeout(()=>{gl=0;salvaTudo()},900)}
+ async function grava(r,fim){if(!r||!r.pk||!r.o)return false;const k=r.pk,poe=[],tira=[],feito=[];try{
+   for(const [x,o] of [['fora',r.o],['tras',r.tras]]){if(!o)continue;if(o.sujoA){poe.push([gav('a',k,x),await bytes(o.arq)]);feito.push([o,'sujoA'])}if(o.sujoM){poe.push([gav('k',k,x),await contorno(o)]);feito.push([o,'sujoM'])}}
+   if(r.painel&&r.painel.sujoA){poe.push([gav('a',k,'painel'),await bytes(r.painel.arq)]);feito.push([r.painel,'sujoA'])}
+   const at=Date.now();poe.push([k,{v:3,cor:r.cor,at,foco:r.foco,dest:r.dest||'',fora:ficha(r.o),tras:r.tras?ficha(r.tras):null,painel:!!r.painel}]);poe.push([gav('m',k),{mini:await mini(r.o),cor:r.cor,at,th:await capa(r.o,k,r.cor)}]);
+   if(fim)(await idb('keys')).forEach(x=>{if(DEOBRA(x))tira.push(x)});
+   await idbTudo(poe,tira);feito.forEach(f=>{f[0][f[1]]=0});if(fim)OB=null;solta(k);return true}
+  catch(e){try{console.error(e)}catch(_){}aviso('Não coube guardar no aparelho, mas dá para salvar o anúncio na galeria normalmente.');return false}}
+ /* anúncios feitos na versão antiga passam para as gavetas novas */
+ async function migra(){for(const k of await idb('keys')){if(String(k)[0]==='~')continue;const g=await idb('get',k);if(!g||g.v===3||!g.fora||!g.fora.arq)continue;const poe=[],f=(x,o)=>{poe.push([gav('a',k,x),o.arq],[gav('k',k,x),o.m]);const n=Object.assign({},o);delete n.arq;delete n.m;return n},n={v:3,cor:g.cor,at:g.at,foco:g.foco,dest:g.dest||'',fora:f('fora',g.fora),tras:g.tras&&g.tras.arq?f('tras',g.tras):null,painel:!!g.painel};if(g.painel)poe.push([gav('a',k,'painel'),g.painel]);if(g.mini)poe.push([gav('m',k),{mini:g.mini,cor:g.cor,at:g.at,th:null}]);poe.push([k,n]);await idbTudo(poe)}}
+ const MINI={},TH={};function solta(k){delete MINI[k];if(TH[k]){URL.revokeObjectURL(TH[k]);delete TH[k]}}
+ async function pegaMini(k){if(MINI[k])return MINI[k];const g=await idb('get',gav('m',k));if(!g||!g.mini)return null;const i=await A.abre(volta(g.mini.f));i.width=i.naturalWidth;i.height=i.naturalHeight;return MINI[k]={c:i,b:g.mini.b,fundo:g.mini.fundo,url:i.src}}
+ async function pegaCapa(k){if(TH[k])return TH[k];const g=await idb('get',gav('m',k));if(!g)return'';let th=g.th;if(!th&&g.mini){const m=await pegaMini(k);th=await capa(m,k,g.cor||'ouro');g.th=th;await idb('put',gav('m',k),g)}return th?TH[k]=URL.createObjectURL(volta(th)):''}
  /* ---- telas ---- */
- function seg(){return '<div class="seg" role="group"><button data-m="um" aria-pressed="'+(modo==='um')+'">Um carro</button><button data-m="todos" aria-pressed="'+(modo==='todos')+'">Todos os parados</button></div>'}
- function ligaSeg(){C.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{if(modo===b.dataset.m||(R&&R.fazendo))return;modo=b.dataset.m;desenha()})}
+ function seg(){return '<div class="seg" role="group"><button data-m="casa" aria-pressed="'+(modo==='casa')+'">Por carro</button><button data-m="todos" aria-pressed="'+(modo==='todos')+'">Todos os parados</button></div>'}
+ function ligaSeg(){C.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{if(modo===b.dataset.m)return;modo=b.dataset.m;desenha()})}
  function pe(t){return '<div class="pe"><button class="pri" id="salva" disabled>'+t+'</button></div>'}
- const LUG=[['frente','Frente','Na diagonal, carro inteiro'],['tras','Traseira','Se tiver'],['painel','Painel','Se tiver']];let T={};
- function escolher(){const n=Object.keys(T).length;return '<div class="vaz es"><div class="lug">'+LUG.map(l=>'<label class="b'+(T[l[0]]?' tem':'')+'"><i id="th_'+l[0]+'">'+(l[0]==='frente'?I.car:I.foto)+'</i><span><b>'+l[1]+'</b><small>'+(T[l[0]]?'Pronta. Toque para trocar':l[2])+'</small></span><input type="file" accept="image/*" data-l="'+l[0]+'" aria-label="'+l[1]+'"></label>').join('')+'</div>'+(n?'<button class="pri" id="mt"'+(T.frente?'':' disabled')+'>'+(T.frente?'Fazer anúncio':'Falta a frente')+'</button>':arq('f1','Escolher as 3 juntas')+'<p class="dica">Depois de marcar as três, toque no ✓ <b>uma vez só</b> e espere. O iPhone baixa as fotos do iCloud antes de entregar e não avisa.</p>')+'</div>'}
- function arq(id,t,cls){return '<label class="b '+(cls||'')+'">'+t+'<input type="file"'+(id==='f1'&&!cls?' multiple':'')+' accept="image/*" id="'+id+'" aria-label="'+esc(String(t).replace(/<[^>]*>/g,''))+'"></label>'}
- function desenha(){if(!vivo)return;arqs=null;vez++;clearTimeout(tmp);modo==='um'?um():todos()}
- function cab(k){const c=k&&S.carros[k];$('#cab').innerHTML=c?'<button class="nm" id="qual"><span><b>'+esc(nome(k))+'</b><small>'+esc(plk(k))+'</small></span>'+I.se+'</button>':'<b>Anúncio</b><small>As fotos ficam só neste iPhone</small>'}
- function um(){const c=R&&S.carros[R.pk],r=R,ok=!!(r&&r.o&&!r.fazendo&&c);cab(ok?r.pk:'');let h=seg();
-  if(!ok)h+='<button class="qual" id="qual"><span><b>'+(c?esc(nome(r.pk)):'Escolher o carro')+'</b><small>'+(c?esc(plk(r.pk)):'Ou só mande a foto: eu leio a placa')+'</small></span>'+I.se+'</button>';
+ const LUG=[['frente','Frente','Na diagonal, carro inteiro'],['tras','Traseira','Se tiver'],['painel','Painel','Se tiver']];
+ function arq(id,t,cls){return '<label class="b '+(cls||'')+'">'+t+'<input type="file"'+(id==='f0'?' multiple':'')+' accept="image/*" id="'+id+'" aria-label="'+esc(String(t).replace(/<[^>]*>/g,''))+'"></label>'}
+ function desenha(){if(!vivo)return;arqs=null;vez++;clearTimeout(tmp);$('#sai').innerHTML=modo==='casa'?I.x:I.vt;$('#sai').setAttribute('aria-label',modo==='casa'?'Voltar ao Gestão':'Voltar');$('#rolo').scrollTop=0;modo==='um'?um():modo==='novo'?tiraFotos():modo==='todos'?todos():casa()}
+ function cab(k){const c=k&&S.carros[k];$('#cab').innerHTML=c?'<button class="nm" id="qual"><span><b>'+esc(nome(k))+'</b><small>'+esc(plk(k))+'</small></span>'+I.se+'</button>':'<b>'+(modo==='novo'?'Anúncio novo':'Anúncios')+'</b><small>Ficam guardados neste iPhone</small>'}
+ /* ---- entrada: tudo que já está pronto ---- */
+ async function casa(){cab('');const n=vez;C.innerHTML=seg()+'<div id="ct"></div><button class="pri lar" id="nv">Fazer anúncio com foto nova</button><div id="gg"></div>';ligaSeg();$('#nv').onclick=()=>novoDe('');
+  let tem={};try{A=await motor();await A.fontes();(await idb('keys')).forEach(k=>{tem[k]=1});OB=tem[OBRA]?await idb('get',OBRA):null}catch(e){erro(e)}if(n!==vez||!vivo)return;
+  if(OB&&OB.fotos&&OB.fotos.length){const f=OB.fotos[0],fr=OB.fotos.some(x=>x.papel==='frente'||!x.papel);$('#ct').innerHTML='<button class="cont" id="cn">'+(f.th?'<img alt="" src="'+f.th+'">':'')+'<span><b>Continuar '+(OB.pk&&S.carros[OB.pk]?esc(nome(OB.pk)):'o anúncio')+'</b><small>'+(OB.fotos.length>1?OB.fotos.length+' fotos guardadas':'1 foto guardada')+(fr||OB.junta?'':', falta a frente')+'</small></span>'+I.se+'</button>';$('#cn').onclick=()=>{if(OB.junta||OB.comecou)obra();else{modo='novo';desenha()}}}
+  const ks=chaves(),p=ks.filter(livre),pr=ks.filter(k=>!livre(k)&&tem[gav('m',k)]),nd=ks.filter(k=>!livre(k)&&!tem[gav('m',k)]),cel=k=>'<button data-k="'+esc(k)+'" class="'+(tem[gav('m',k)]?'':'sem')+'"><i>'+(tem[gav('m',k)]?'':I.foto)+'</i><b>'+esc(S.carros[k].nome||nome(k))+'</b><small>'+(tem[gav('m',k)]?esc(plk(k)):'Pôr foto')+'</small></button>';
+  $('#gg').innerHTML=(p.length?'<h2 class="sec">Parados agora</h2><div class="gal">'+p.map(cel).join('')+'</div>':'')+(pr.length?'<h2 class="sec">Prontos para quando parar</h2><div class="gal">'+pr.map(cel).join('')+'</div>':'')+(nd.length?'<h2 class="sec">Sem anúncio ainda</h2><div class="cx">'+nd.map(k=>'<button class="ln" data-k="'+esc(k)+'"><span><b>'+esc(nome(k))+'</b><small>'+esc(plk(k))+'</small></span>'+I.se+'</button>').join('')+'</div>':'');
+  $('#gg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>carrega(b.dataset.k));
+  for(const k of p.concat(pr))if(tem[gav('m',k)]){let u='';try{u=await pegaCapa(k)}catch(e){}if(n!==vez||!vivo)return;const i=$('.gal [data-k="'+k+'"] i');if(i&&u)i.innerHTML='<img alt="" src="'+u+'">'}}
+ /* ---- escolher as fotos: cada uma é guardada na hora em que chega ---- */
+ const nova=(k,j)=>({pk:k||'',junta:j?1:0,fotos:[],n:{},t:Date.now()}),poeOB=()=>idb('put',OBRA,OB);
+ function novoDe(k){R=null;if(!(OB&&!OB.junta&&!OB.comecou&&OB.fotos.length&&(!k||!OB.pk||OB.pk===k)))OB=nova(k);else if(k)OB.pk=k;modo='novo';desenha()}
+ function tiraFotos(){cab('');const c=S.carros[OB.pk];C.innerHTML='<button class="qual" id="qual"><span><b>'+(c?esc(nome(OB.pk)):'Escolher o carro')+'</b><small>'+(c?esc(plk(OB.pk)):'Ou só mande a foto: eu leio a placa')+'</small></span>'+I.se+'</button><div class="tela sel"><div class="vaz es"><div class="lug">'+LUG.map(l=>'<label class="b" data-q="'+l[0]+'"><i></i><span><b>'+l[1]+'</b><small></small></span><input type="file" accept="image/*" data-l="'+l[0]+'" aria-label="'+l[1]+'"></label>').join('')+'</div><button class="pri lar" id="mt"></button><p class="dica">Depois do ✓, espere sem tocar de novo. O iPhone busca a foto no iCloud e só então ela aparece aqui.</p>'+arq('f0','Escolher as 3 de uma vez')+'</div></div>';
+  C.querySelector('#f0').parentNode.className='b lar b2';$('#qual').onclick=escolhe;quadros();
+  C.querySelectorAll('[data-l]').forEach(i=>{i.onclick=()=>diz(i.dataset.l,'Esperando o iPhone entregar…');i.addEventListener('cancel',()=>{quadros();aviso('Nenhuma foto chegou. Se você marcou uma, escolha de novo e toque no ✓ uma vez só.')});i.onchange=async()=>{const f=(i.files||[])[0];i.value='';if(!f){quadros();return}try{await poeFoto(i.dataset.l,f)}catch(e){erro(e)}quadros()}});
+  const m=$('#f0');m.addEventListener('cancel',()=>aviso('Nenhuma foto chegou. Marque de novo, toque no ✓ uma vez só e espere.'));m.onchange=async()=>{const l=[...(m.files||[])].slice(0,3);m.value='';if(!l.length)return;if(l.length>1){OB.fotos=[]}try{for(let i=0;i<l.length;i++){$('#mt').textContent='Guardando a foto '+(i+1)+' de '+l.length;await poeFoto(l.length>1?'':'frente',l[i],'u'+i)}if(l.length>1){obra();return}}catch(e){erro(e)}if(modo==='novo')quadros()};
+  $('#mt').onclick=()=>obra()}
+ const diz=(l,t)=>{const e=C.querySelector('[data-q="'+l+'"] small');if(e)e.textContent=t};
+ /* mexe só no que mudou: o quadro com o seletor aberto nunca é refeito, senão a foto se perde */
+ function quadros(){if(modo!=='novo'||!vivo)return;LUG.forEach(l=>{const f=OB.fotos.find(x=>x.papel===l[0]),e=C.querySelector('[data-q="'+l[0]+'"]');if(!e)return;e.classList.toggle('tem',!!f);e.querySelector('small').textContent=f?'Guardada. Toque para trocar':l[2];const i=e.querySelector('i'),h=f?'<img alt="" src="'+f.th+'">':l[0]==='frente'?I.car:I.foto;if(i.dataset.h!==h){i.dataset.h=h;i.innerHTML=h}});
+  const ok=OB.fotos.some(f=>f.papel==='frente'),m=$('#mt');m.disabled=!ok;m.textContent=ok?'Fazer anúncio':'Falta a frente'}
+ async function poeFoto(papel,f,id){id=id||papel;if(papel)diz(papel,'Guardando…');A=await motor();const p=await A.pequena(f);const m=A.cv(216,162),z=Math.max(216/p.width,162/p.height);A.c2(m).drawImage(p,(216-p.width*z)/2,(162-p.height*z)/2,p.width*z,p.height*z);
+  const png=/png|webp/.test(f.type||''),pq=await bytes(png?await A.blob(p):await jpg(p,.95)),ft={id,papel,th:m.toDataURL('image/jpeg',.8),W:p.W,H:p.H};p.width=p.height=m.width=m.height=1;
+  OB.fotos=OB.fotos.filter(x=>x.id!==id&&(!papel||x.papel!==papel)&&(papel?x.papel:!x.papel));OB.fotos.push(ft);OB.t=Date.now();['placa','carro','borda'].forEach(q=>delete OB.n[id+q]);
+  await idbTudo([[gav('o',id),await bytes(f)],[gav('p',id),pq],[OBRA,OB]],[gav('z',id)])}
+ function um(){const c=R&&S.carros[R.pk],r=R,ok=!!(r&&r.o&&!r.fazendo&&c);cab(ok?r.pk:'');let h='';
+  if(!ok)h+='<button class="qual" id="qual"><span><b>'+(c?esc(nome(r.pk)):r&&r.fazendo?'Lendo a placa':'Escolher o carro')+'</b><small>'+(c?esc(plk(r.pk)):'Nome e motor vêm do cadastro')+'</small></span>'+(r&&r.fazendo?'':I.se)+'</button>';
   if(r&&r.o&&!r.fazendo)h+='<div class="seg" role="group"><button data-a="fora" aria-pressed="'+(aba==='fora')+'">Por fora</button><button data-a="dentro" aria-pressed="'+(aba==='dentro')+'">Por dentro</button></div>';
   const falta=aba==='dentro'&&r&&r.o&&!r.fazendo&&!r.painel;
-  h+='<div class="tela'+(r&&r.o&&!r.fazendo?' cp':!(r&&(r.o||r.fazendo||r.abrindo))?' sel':'')+(aba==='dentro'&&r&&r.painel?' pan':'')+'"><canvas id="v" width="720" height="1280"></canvas>'+
-   (r&&r.fazendo?'<div class="faz"><b id="et">Abrindo a foto</b><small id="et2"></small><i id="ba"></i></div>':r&&r.abrindo?'<div class="vaz"><p>Abrindo…</p></div>':!r||!r.o?escolher():falta?'<div class="vaz"><p>Foto do painel, de preferência em pé e com o interior limpo</p>'+arq('f2','Escolher foto do painel')+'</div>':'')+'</div>';
+  h+='<div class="tela'+(r&&r.o&&!r.fazendo?' cp':'')+(aba==='dentro'&&r&&r.painel&&!r.fazendo?' pan':'')+'"><canvas id="v" width="720" height="1280"></canvas>'+
+   (r&&r.fazendo?'<div class="faz"><b id="et">Abrindo a foto</b><small id="et2">'+(r.nota||'')+'</small><i id="ba"></i></div>':r&&r.abrindo?'<div class="vaz"><p>Abrindo…</p></div>':falta?'<div class="vaz"><p>Foto do painel, de preferência em pé e com o interior limpo</p>'+arq('f2','Escolher foto do painel')+'</div>':'')+'</div>';
   if(r&&r.o&&!r.fazendo){
    if(!falta)h+='<div class="cores" role="group" aria-label="Cor do fundo">'+COR.map(x=>'<button data-c="'+x[0]+'" aria-label="'+x[2]+'" aria-pressed="'+(r.cor===x[0])+'"><i style="--c:'+x[1]+'"></i></button>').join('')+'</div>';
    if(aba==='fora')h+='<div class="fer">'+arq('f1',I.foto+'Trocar foto','so')+'<button id="pl">'+I.placa+'Placa</button><button id="bo">'+I.borr+'Limpar</button><button id="tx">'+I.txt+'Textos</button></div>';
@@ -96,16 +142,15 @@ export function abre({raiz,S,pk,F,sai}){
    if(!c)h+='<p class="av am">Escolha o carro para o nome e o motor entrarem no anúncio.</p>';
    if(aba==='fora'&&r.o.nitido<.8)h+='<p class="av am">Esta foto chegou reduzida. Para a nitidez máxima, escolha a original da galeria.</p>';
    if(aba==='fora'&&!r.o.q&&!r.o.semPlaca)h+='<p class="av am">Não achei a placa nesta foto. Se ela aparece, toque em Placa e marque os cantos.</p>'}
-  C.innerHTML=h+(r&&r.o&&!r.fazendo?pe('Preparando em 4K…'):'');ligaSeg();
-  $('#qual').onclick=escolhe;C.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{aba=b.dataset.a;desenha()});C.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{r.cor=b.dataset.c;C.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b));pinta();guardaLogo()});
-  [['f1',novas],['f2',novoPainel],['f3',novaTras]].forEach(p=>C.querySelectorAll('#'+p[0]).forEach(i=>i.onchange=()=>{const f=[...(i.files||[])];i.value='';if(f.length)p[1](p[0]==='f1'&&i.multiple?f:p[0]==='f1'?{frente:f[0]}:f[0])}));
-  C.querySelectorAll('[data-l]').forEach(i=>i.onchange=async()=>{const f=(i.files||[])[0],k=i.dataset.l;if(!f)return;const g=i.parentNode;g.querySelector('small').textContent='Abrindo…';try{A=await motor();const p=await A.pequena(f),m=A.cv(216,162),z=Math.max(216/p.width,162/p.height);A.c2(m).drawImage(p,(216-p.width*z)/2,(162-p.height*z)/2,p.width*z,p.height*z);p.width=p.height=1;T[k]={f,m}}catch(e){erro(e)}desenha()});Object.keys(T).forEach(k=>{const e=$('#th_'+k);if(e){e.innerHTML='';e.appendChild(T[k].m)}});if($('#mt'))$('#mt').onclick=()=>{const q={};Object.keys(T).forEach(k=>q[k]=T[k].f);T={};novas(q)};
-  C.querySelectorAll('#f1[multiple]').forEach(i=>i.addEventListener('cancel',()=>aviso('O iPhone não entregou as fotos. Marque de novo, toque no ✓ uma vez só e espere, ou escolha uma por vez nos quadros.')));
-  if($('#pl'))$('#pl').onclick=()=>editor('placa',aba==='fora'?r.o:r.tras);if($('#bo'))$('#bo').onclick=()=>editor('borda',r.o);if($('#tx'))$('#tx').onclick=mudaTxt;if($('#iv'))$('#iv').onclick=()=>{const a=r.o;r.o=r.tras;r.tras=a;aba='fora';desenha();guardaLogo()};if($('#salva'))$('#salva').onclick=salvar;
+  C.innerHTML=h+(r&&r.o&&!r.fazendo?pe('Preparando em 4K…'):'');
+  $('#qual').onclick=()=>{if(!(r&&(r.fazendo||r.abrindo)))escolhe()};C.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{aba=b.dataset.a;desenha()});C.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{r.cor=b.dataset.c;C.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b));pinta();guardaLogo()});
+  [['f1',f=>junta('frente',f)],['f2',novoPainel],['f3',f=>junta('tras',f)]].forEach(p=>C.querySelectorAll('#'+p[0]).forEach(i=>i.onchange=()=>{const f=(i.files||[])[0];i.value='';if(f)p[1](f)}));
+  if($('#pl'))$('#pl').onclick=()=>editor('placa',aba==='fora'?r.o:r.tras);if($('#bo'))$('#bo').onclick=()=>editor('borda',r.o);if($('#tx'))$('#tx').onclick=mudaTxt;if($('#iv'))$('#iv').onclick=()=>{const a=r.o;r.o=r.tras;r.tras=a;[r.o,r.tras].forEach(o=>{o.sujoA=o.sujoM=1});aba='fora';desenha();guardaLogo()};if($('#salva'))$('#salva').onclick=salvar;
   if(r&&r.previa)$('#v').getContext('2d').drawImage(r.previa,0,0);
   if(r&&r.o&&!r.fazendo&&!falta){pinta();if(aba==='dentro')arrasta();else $('#v').onclick=grande}}
  function grande(){Z.innerHTML='<button class="gd" aria-label="Fechar a prévia"></button>';const b=Z.firstChild,c=arte(1080);b.appendChild(c);b.onclick=()=>{Z.innerHTML=''}}
- function info(){const c=S.carros[R.pk],d=c?dados(c,F):{linha:'',grande:'CARRO',ano:'',curto:'',motor:'',frases:[textos().f1,textos().f2],chama:textos().ch};if(R.dest)d.chama2=R.dest;return d}
+ function info0(k){const c=S.carros[k];return c?dados(c,F):{linha:'',grande:'CARRO',ano:'',curto:'',motor:'',frases:[textos().f1,textos().f2],chama:textos().ch}}
+ function info(){const d=info0(R.pk);if(R.dest)d.chama2=R.dest;return d}
  function arte(W){return aba==='fora'?A.story(R.o,info(),R.cor,W):A.dentro(R.tras,R.painel,info(),R.cor,W,R.foco)}
  function poe(c){const v=$('#v');if(v)v.getContext('2d').drawImage(c,0,0,v.width,v.height)}
  function pinta(){if(!R||!R.o||(aba==='dentro'&&!R.painel))return;poe(arte(720));prepara()}
@@ -115,36 +160,46 @@ export function abre({raiz,S,pk,F,sai}){
    const fs=[];for(const p of l){const bl=await A.blob(p[0]);p[0].width=p[0].height=1;if(n!==vez||!vivo)return;fs.push(new File([bl],p[1]+'.png',{type:'image/png'}))}arqs=fs;const bt=$('#salva');if(bt){bt.disabled=false;bt.textContent=fs.length>1?'Salvar os 2 stories em 4K':'Salvar em 4K'}}catch(e){erro(e)}},260)}
  async function salvar(){if(!arqs)return;try{if(navigator.canShare&&navigator.canShare({files:arqs})){await navigator.share({files:arqs});return}}catch(e){if(e&&e.name==='AbortError')return}
   arqs.forEach((f,i)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)},i*400))}
- let gl=0;function guardaLogo(){clearTimeout(gl);gl=setTimeout(salvaTudo,900)}
- /* ---- foto nova ---- */
- const PASSO={placa:['Lendo a placa','12%'],carro:['Achando o carro','35%'],perto:['Recortando o carro','60%'],borda:['Acertando a borda','90%']};
- /* se o iPhone derrubar o app no meio, na volta a tela sabe e oferece o caminho leve */
- const vida=v=>{try{v?localStorage.setItem('gcAnVida',JSON.stringify({t:Date.now(),pk:R&&R.pk||''})):localStorage.removeItem('gcAnVida')}catch(e){}};
- const respira=()=>new Promise(s=>setTimeout(s,50));
+ /* ---- da foto ao anúncio, passo a passo. Cada passo pronto fica guardado; se o iPhone fechar o app, continua do seguinte ---- */
+ const PASSO={placa:['Lendo a placa',.15],carro:['Achando o carro',.4],perto:['Recortando o carro',.65],borda:['Acertando a borda',.9]};
+ const vida=v=>{try{v?localStorage.setItem('gcAnVida',JSON.stringify(Object.assign({t:Date.now()},v))):localStorage.removeItem('gcAnVida')}catch(e){}};
+ const respira=ms=>new Promise(s=>setTimeout(s,ms||50));
  function mostra(p){const c=document.createElement('canvas');c.width=720;c.height=1280;const k=Math.max(720/p.width,1280/p.height),w=p.width*k,h=p.height*k;c.getContext('2d').drawImage(p,(720-w)/2,(1280-h)/2,w,h);R.previa=c;const v=$('#v');if(v)v.getContext('2d').drawImage(c,0,0)}
- async function trata(f,pls,rot,quem){const p=await A.pequena(f);mostra(p);await respira();
-  A.aoBaixar=m=>{const e=$('#et2');if(e&&m.tot>2e6)e.textContent='Baixando o leitor, só na primeira vez: '+Math.round(m.q/1048576)+' de '+Math.round(m.tot/1048576)+' MB'};
-  const o=await A.recorta(f,x=>{const e=$('#et');if(e&&PASSO[x]){e.textContent=PASSO[x][0]+(rot||'');$('#et2').textContent='';$('#ba').style.setProperty('--p',PASSO[x][1])}},t=>{if(quem)quem(t);const e=$('#et2');if(e&&t)e.textContent='Placa '+F.fmtPlaca(t)},p,pls);o.arq=f;return o}
- async function trabalha(fn){A=await motor();await A.fontes();R.fazendo=1;R.previa=null;vida(1);desenha();await respira();try{await fn();return true}catch(e){if(vivo)erro(e);return false}finally{vida(0);R.fazendo=0;R.previa=null;A.fecharIA()}}
+ async function peq(f){const i=await A.abre(volta(await idb('get',gav('p',f.id)))),c=A.normal(i,4e6);URL.revokeObjectURL(i.src);i.src='';c.W=f.W;c.H=f.H;return c}
  /* frente, traseira e painel: sem placa é o painel; com lanterna vermelha em volta da placa é a traseira */
- async function separa(fs){const l=[];for(const f of fs.slice(0,3)){const p=await A.pequena(f),pls=await A.lerPlacas(p),pl=pls.filter(q=>q.txt.length>4)[0];f.pls=pls;mostra(p);l.push({f,pl,luz:pl?A.lanterna(p,pl.cx):0});p.width=p.height=1;await respira()}A.fecharIA();
-  const c=l.filter(x=>x.pl),s=l.filter(x=>!x.pl),r={};if(c.length>=2){c.sort((a,b)=>a.luz-b.luz);r.frente=c[0].f;r.tras=c[c.length-1].f;if(c[2])r.painel=c[1].f}else if(c.length)r.frente=c[0].f;
-  s.forEach(x=>{if(!r.painel&&(r.frente||s.length===1&&l.length>1))r.painel=x.f;else if(!r.frente)r.frente=x.f;else if(!r.tras)r.tras=x.f;else if(!r.painel)r.painel=x.f});return r}
- async function novas(fs){if(!R)R=novo('');const r=R,antes=r.pk;aba='fora';let lida='';
-  const ok=await trabalha(async()=>{let q=Array.isArray(fs)?{frente:fs[0]}:fs;if(fs.length>1){const e=$('#et');if(e)e.textContent='Vendo o que é cada foto';q=await separa(fs)}const n=(q.frente?1:0)+(q.tras?1:0);
-   const o=await trata(q.frente,q.frente.pls,n>1?', 1 de 2':'',t=>{lida=achaPlaca(t,Object.keys(S.carros));if(lida&&!r.pk){r.pk=lida;const h=$('#qual span');if(h)h.innerHTML='<b>'+esc(nome(lida))+'</b><small>'+esc(plk(lida))+'</small>'}});if(!vivo)return;r.o=o;
-   if(q.tras){await respira();r.tras=await trata(q.tras,q.tras.pls,', 2 de 2')}if(q.painel&&vivo){r.painel=await lePainel(q.painel);r.foco=null}});
-  if(!vivo)return;if(ok&&antes&&lida&&lida!==antes&&await pergunta('A placa da foto é de outro carro','A foto é do '+nome(lida)+', '+plk(lida)+'. Você tinha escolhido o '+nome(antes)+', '+plk(antes)+'.','Usar o '+nome(lida),'Manter o '+nome(antes)))r.pk=lida;
-  r.cor=r.cor||(r.pk?sorteiaCor(r.pk):'ouro');desenha();if(r.o){if(!r.pk)escolhe();else salvaTudo()}}
- async function novaTras(f){const r=R;await trabalha(async()=>{r.tras=await trata(f)});if(vivo){desenha();salvaTudo()}}
+ function papeis(l){if(l.length===1){l[0].papel='frente';return}const c=l.filter(x=>x.luz!=null).sort((a,b)=>a.luz-b.luz),s=l.filter(x=>x.luz==null),u={};const da=(x,p)=>{if(x&&!x.papel&&!u[p]){x.papel=p;u[p]=1;return true}};if(c.length>1){da(c[0],'frente');da(c[c.length-1],'tras');da(c[1],'painel')}else da(c[0],'frente');s.forEach(x=>(u.frente&&da(x,'painel'))||da(x,'frente')||da(x,'tras')||da(x,'painel'))}
+ async function obra(volt){const tk=++TK,vale=()=>{if(tk!==TK||!vivo)throw new Error('parou')};aba='fora';modo='um';R=novo(OB.pk);const r=R;r.fazendo=1;if(volt)r.nota='O iPhone fechou no meio. Continuando de onde parou.';desenha();
+  const anda=(x,i,n)=>{const e=$('#et');if(!e||!PASSO[x])return;e.textContent=PASSO[x][0]+(n>1?', '+(i+1)+' de '+n:'');$('#ba').style.setProperty('--p',Math.round((i+PASSO[x][1])/n*100)+'%')};
+  const passo=async(f,q,fn)=>{const c=f.id+q,n=OB.n[c]=(OB.n[c]||0)+1;if(n>3){OB.n[c]=0;throw Object.assign(new Error('pesou'),{f})}vida({pk:OB.pk,q:c,n});await poeOB();await respira(80);vale();try{await fn(n>1)}catch(e){if(OB){OB.n[c]=0;poeOB().catch(()=>{})}throw e}OB.n[c]=0;A.fecharIA();await poeOB();await respira(150);vale()};
+  try{A=await motor();await A.fontes();vale();OB.comecou=1;
+   A.aoBaixar=m=>{const e=$('#et2');if(e&&m.tot>2e6)e.textContent=m.q<m.tot?'Baixando o leitor, só na primeira vez: '+Math.round(m.q/1048576)+' de '+Math.round(m.tot/1048576)+' MB':''};
+   const le=OB.fotos.filter(f=>f.papel!=='painel');for(const f of le)if(!f.pls){anda('placa',le.indexOf(f),le.length);await passo(f,'placa',async()=>{const p=await peq(f);mostra(p);f.pls=await A.lerPlacas(p);const pl=f.pls.filter(q=>q.txt.length>4)[0];f.luz=pl?A.lanterna(p,pl.cx):null;p.width=p.height=1})}
+   if(OB.fotos.some(f=>!f.papel)){papeis(OB.fotos.filter(f=>!f.papel));await poeOB()}
+   const cs=['frente','tras'].map(p=>OB.fotos.find(f=>f.papel===p)).filter(Boolean),n=cs.length;
+   for(const f of cs)if(!f.st){const i=cs.indexOf(f);await passo(f,'carro',async leve=>{const p=await peq(f);mostra(p);const st=await A.acha(p,f.pls||[],{leve,passo:x=>anda(x,i,n)}),md=st.md;st.md=null;p.width=p.height=1;if(md)await idb('put',gav('z',f.id),md.buffer);f.st=st});
+     if(f.papel==='frente'&&f.st.txt){const l=achaPlaca(f.st.txt,Object.keys(S.carros));if(l){OB.lida=l;if(!OB.pk){OB.pk=r.pk=l;await poeOB();const h=$('#qual span');if(h)h.innerHTML='<b>'+esc(nome(l))+'</b><small>'+esc(plk(l))+'</small>'}}}}
+   let g=null;if(OB.junta&&OB.pk){g=await idb('get',OB.pk);if(g){r.cor=g.cor;r.foco=g.foco;r.dest=g.dest}}
+   for(const f of cs){const i=cs.indexOf(f);anda('borda',i,n);await passo(f,'borda',async()=>{const arq=volta(await idb('get',gav('o',f.id))),z=await idb('get',gav('z',f.id)),o=await A.monta(arq,f.st,z?new Uint8Array(z):null);o.arq=arq;o.sujoA=o.sujoM=1;r[f.papel==='frente'?'o':'tras']=o})}
+   const pn=OB.fotos.find(f=>f.papel==='painel');if(pn){r.painel=await lePainel(volta(await idb('get',gav('o',pn.id))));r.painel.sujoA=1;r.foco=null}
+   if(g){if(!r.o)r.o=await abreCarro(g.fora,OB.pk,'fora');if(!r.tras&&g.tras)r.tras=await abreCarro(g.tras,OB.pk,'tras');if(!r.painel&&g.painel)r.painel=await lePainel(volta(await idb('get',gav('a',OB.pk,'painel'))))}
+   vale();vida(0);r.fazendo=0;r.previa=null;
+   if(!r.o)throw new Error('Falta a foto da frente');
+   if(OB.pk&&OB.lida&&OB.lida!==OB.pk&&!OB.junta&&await pergunta('A placa da foto é de outro carro','A foto é do '+nome(OB.lida)+', '+plk(OB.lida)+'. Você tinha escolhido o '+nome(OB.pk)+', '+plk(OB.pk)+'.','Usar o '+nome(OB.lida),'Manter o '+nome(OB.pk)))r.pk=OB.lida;
+   r.cor=r.cor||(r.pk?sorteiaCor(r.pk):'ouro');desenha();if(r.pk)salvaTudo(1);else escolhe()
+  }catch(e){A&&A.fecharIA();if(tk!==TK||!vivo)return;vida(0);r.fazendo=0;const pe=String(e&&e.message)==='pesou';try{if(e&&e.f&&!OB.junta)OB.comecou=0;else OB.comecou=0;await poeOB()}catch(_){}
+   if(OB.junta){const k=OB.pk;OB=null;try{await idbTudo([],(await idb('keys')).filter(DEOBRA))}catch(_){}await carrega(k)}else{modo='novo';R=null;desenha()}if(pe)pesou();else erro(e)}}
+ function pesou(){jan('<h2>O iPhone não aguentou esta foto</h2><p class="av" style="margin:0">Suas fotos estão guardadas. Use o recorte do próprio iPhone, que é leve:</p><p class="av">1. Na galeria, abra a foto e segure o dedo em cima do carro.<br>2. Toque em Compartilhar e em Salvar Imagem.<br>3. Aqui, escolha essa imagem recortada no lugar da foto.</p><button class="pri" id="cx">Entendi</button>');$('#cx').onclick=()=>{Z.innerHTML=''}}
+ /* trocar uma foto de anúncio que já existe: as outras ficam */
+ async function junta(papel,f){if(!R||!R.pk){escolhe();return}const k=R.pk;try{await cede();if(gl===0&&R.o&&(R.o.sujoA||R.o.sujoM))await salvaTudo();OB=nova(k,1);await poeFoto(papel,f);obra()}catch(e){erro(e)}}
  async function lePainel(f){const i=A.normal(await A.abre(f));i.arq=f;return i}
- async function novoPainel(f){try{A=await motor();await A.fontes();R.painel=await lePainel(f);R.foco=null;desenha();guardaLogo()}catch(e){erro(e)}}
+ async function novoPainel(f){try{A=await motor();await A.fontes();const p=await lePainel(f);p.sujoA=1;R.painel=p;R.foco=null;desenha();guardaLogo()}catch(e){erro(e)}}
  function arrasta(){const v=$('#v');if(!v)return;let y0=null,f0=0;v.onpointerdown=e=>{y0=e.clientY;f0=R.foco==null?.66:R.foco;v.setPointerCapture(e.pointerId)};v.onpointermove=e=>{if(y0==null)return;const i=R.painel,hd=v.getBoundingClientRect().width/i.naturalWidth*i.naturalHeight;R.foco=Math.min(.95,Math.max(.05,f0-(e.clientY-y0)/hd));poe(arte(720))};v.onpointerup=v.onpointercancel=()=>{if(y0==null)return;y0=null;prepara();guardaLogo()}}
- async function carrega(k){T={};R=novo(k);aba='fora';modo='um';R.abrindo=1;desenha();let g=null;try{A=await motor();await A.fontes();g=await idb('get',k)}catch(e){if(!A){R.abrindo=0;desenha();erro(e);return}}R.cor=(g&&g.cor)||sorteiaCor(k);if(g&&g.fora){try{R.o=await abreCarro(g.fora);R.foco=g.foco;R.dest=g.dest;if(g.tras)R.tras=await abreCarro(g.tras);if(g.painel){R.painel=await lePainel(volta(g.painel))}}catch(e){R.o=null}}R.abrindo=0;if(vivo)desenha()}
+ async function carrega(k){R=novo(k);const r=R;aba='fora';modo='um';r.abrindo=1;desenha();let g=null;try{A=await motor();await A.fontes();g=await idb('get',k)}catch(e){erro(e)}if(r!==R)return;if(!g||!g.fora){novoDe(k);return}
+  r.cor=g.cor||sorteiaCor(k);try{const o=await abreCarro(g.fora,k,'fora');if(g.tras)r.tras=await abreCarro(g.tras,k,'tras');if(g.painel)r.painel=await lePainel(volta(await idb('get',gav('a',k,'painel'))));r.foco=g.foco;r.dest=g.dest;r.o=o}catch(e){if(r===R){erro(e);novoDe(k)}return}if(r!==R||!vivo)return;r.abrindo=0;desenha();if(r.o.mudou||(r.tras&&r.tras.mudou))guardaLogo()}
  /* ---- janelas ---- */
  function jan(h){Z.innerHTML='<div class="jan"><div role="dialog" aria-modal="true">'+h+'</div></div>';const j=Z.firstChild;j.onclick=e=>{if(e.target===j&&!j.preso)j.fecha?j.fecha():Z.innerHTML=''};return j}
  function pergunta(t,p,sim,nao){return new Promise(s=>{const j=jan('<h2>'+esc(t)+'</h2><p class="av" style="margin:0">'+esc(p)+'</p><button class="pri" id="s1">'+esc(sim)+'</button><button class="pri" id="s2" style="background:rgba(255,255,255,.12);color:#fff;margin-top:10px">'+esc(nao)+'</button>');j.preso=1;$('#s1').onclick=()=>{Z.innerHTML='';s(true)};$('#s2').onclick=()=>{Z.innerHTML='';s(false)}})}
- function escolhe(){jan('<h2>Qual carro?</h2>'+chaves().map(k=>'<button class="ln" data-k="'+esc(k)+'"><span><b>'+esc(nome(k))+'</b><small>'+esc(plk(k))+(livre(k)?', parado':'')+'</small></span></button>').join(''));Z.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{Z.innerHTML='';const k=b.dataset.k;if(R&&R.o&&!R.pk){R.pk=k;R.cor=R.cor||sorteiaCor(k);desenha();salvaTudo()}else carrega(k)})}
+ function escolhe(){jan('<h2>Qual carro?</h2>'+chaves().map(k=>'<button class="ln" data-k="'+esc(k)+'"><span><b>'+esc(nome(k))+'</b><small>'+esc(plk(k))+(livre(k)?', parado':'')+'</small></span></button>').join(''));Z.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{Z.innerHTML='';const k=b.dataset.k;if(modo==='novo'){OB.pk=k;if(OB.fotos.length)poeOB().catch(()=>{});desenha()}else if(R&&R.o&&!R.pk){R.pk=k;R.cor=sorteiaCor(k);desenha();salvaTudo(1)}else{cede();carrega(k)}})}
  function mudaTxt(){const t=textos();jan('<h2>Textos do anúncio</h2><label class="c" for="t1">Frase 1</label><input class="t" id="t1" maxlength="60"><label class="c" for="t2">Frase 2</label><input class="t" id="t2" maxlength="60"><label class="c" for="t3">Chamada</label><input class="t" id="t3" maxlength="48"><label class="c" for="t4">Chamada do "Por dentro", só deste carro</label><input class="t" id="t4" maxlength="48" placeholder="Multimídia e ar. Chama no WhatsApp"><p class="av">As três primeiras valem para todos os carros. Nome, ano e motor vêm do cadastro.</p><button class="pri" id="tok">Pronto</button>');
   $('#t1').value=t.f1;$('#t2').value=t.f2;$('#t3').value=t.ch;$('#t4').value=R.dest||'';$('#tok').onclick=()=>{const n={f1:$('#t1').value.trim(),f2:$('#t2').value.trim(),ch:$('#t3').value.trim()};try{localStorage.setItem('gcAnTxt',JSON.stringify(n))}catch(e){}R.dest=$('#t4').value.trim();Z.innerHTML='';pinta();guardaLogo()}}
  /* ---- mexer na placa e na borda, com zoom de dois dedos ---- */
@@ -159,8 +214,8 @@ export function abre({raiz,S,pk,F,sai}){
   v.onpointerdown=e=>{v.setPointerCapture(e.pointerId);const p=loc(e);pts[e.pointerId]=p;const l=Object.values(pts);if(l.length===2){tr=null;pg=-1;g0={c:[(l[0][0]+l[1][0])/2,(l[0][1]+l[1][1])/2],r:Math.hypot(l[0][0]-l[1][0],l[0][1]-l[1][1])||1,z,X,Y};des();return}if(l.length>2)return;
    if(pl){let m=46*d;if(!o.semPlaca)[0,1,2,3].map(ponto).forEach((q,i)=>{const k=Math.hypot(X+q[0]*z-p[0],Y+q[1]*z-p[1]);if(k<m){m=k;pg=i}});g0=pg<0?{um:p,X,Y}:{pd:p,q:o.q[pg].slice()}}else tr=[[(p[0]-X)/z,(p[1]-Y)/z]];des()};
   v.onpointermove=e=>{if(!pts[e.pointerId])return;const p=loc(e);pts[e.pointerId]=p;const l=Object.values(pts);if(l.length===2&&g0&&g0.r){const c=[(l[0][0]+l[1][0])/2,(l[0][1]+l[1][1])/2],r=Math.hypot(l[0][0]-l[1][0],l[0][1]-l[1][1]);z=Math.min(8,Math.max(W*.4/o.c.width,g0.z*r/g0.r));X=c[0]-(g0.c[0]-g0.X)*z/g0.z;Y=c[1]-(g0.c[1]-g0.Y)*z/g0.z}else if(pl&&pg>=0&&g0&&g0.pd)o.q[pg]=[g0.q[0]+(p[0]-g0.pd[0])/z/o.k,g0.q[1]+(p[1]-g0.pd[1])/z/o.k];else if(pl&&g0&&g0.um){X=g0.X+p[0]-g0.um[0];Y=g0.Y+p[1]-g0.um[1]}else if(tr)tr.push([(p[0]-X)/z,(p[1]-Y)/z]);des()};
-  v.onpointerup=v.onpointercancel=e=>{delete pts[e.pointerId];if(tr&&!Object.keys(pts).length){const t=tr;tr=null;hist.push(o.m.slice());if(hist.length>6)hist.shift();A.risca(o,t,12*d/z,!!poeM);A.acaba(o)}if(pg>=0){pg=-1;A.acaba(o)}if(!Object.keys(pts).length)g0=null;des()};
-  Z.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{poeM=+b.dataset.p;Z.querySelectorAll('[data-p]').forEach(y=>y.setAttribute('aria-pressed',y===b));des()});if($('#vo'))$('#vo').onclick=()=>{if(!hist.length)return;o.m=hist.pop();A.acaba(o);des()};
+  v.onpointerup=v.onpointercancel=e=>{delete pts[e.pointerId];if(tr&&!Object.keys(pts).length){const t=tr;tr=null;hist.push(o.m.slice());if(hist.length>6)hist.shift();A.risca(o,t,12*d/z,!!poeM);A.acaba(o);o.sujoM=1}if(pg>=0){pg=-1;A.acaba(o)}if(!Object.keys(pts).length)g0=null;des()};
+  Z.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{poeM=+b.dataset.p;Z.querySelectorAll('[data-p]').forEach(y=>y.setAttribute('aria-pressed',y===b));des()});if($('#vo'))$('#vo').onclick=()=>{if(!hist.length)return;o.m=hist.pop();o.sujoM=1;A.acaba(o);des()};
   const sp=$('#sp');if(sp){const r=()=>{sp.textContent=o.semPlaca?'Cobrir a placa':'Foto sem placa: tirar a cobertura'};r();sp.onclick=()=>{o.semPlaca=!o.semPlaca;A.acaba(o);r();des()}}
   $('#pr').onclick=()=>{Z.innerHTML='';pinta();guardaLogo()};des()}
  /* ---- todos os parados ---- */
@@ -172,6 +227,10 @@ export function abre({raiz,S,pk,F,sai}){
    $('#ll').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const k=b.dataset.t;marc[k]=marc[k]?0:1;linhas();ver()});$('#ll').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>carrega(b.dataset.f))}
   function ver(){const l=LS();if(!l.length){const v=$('#v');v.getContext('2d').clearRect(0,0,v.width,v.height);vez++;arqs=null;$('#salva').disabled=true;$('#salva').textContent='Marque pelo menos um carro';return}poe(A.lista(l,720));prepara()}
   linhas();ver()}
- let caiu=null;try{caiu=JSON.parse(localStorage.getItem('gcAnVida')||'null')}catch(e){}vida(0);if(caiu&&Date.now()-caiu.t<9e5)jan('<h2>O iPhone fechou o app no meio</h2><p class="av" style="margin:0">Faltou memória para recortar. Dá para usar o recorte do próprio iPhone, que é leve:</p><p class="av">1. Na galeria, abra a foto e segure o dedo em cima do carro.<br>2. Toque em Compartilhar e em Salvar Imagem.<br>3. Aqui, escolha essa imagem recortada.</p><button class="pri" id="cx">Entendi</button>'),$('#cx').onclick=()=>{Z.innerHTML=''};
- if(pk)carrega(pk);else{desenha();motor().then(a=>{A=a;return a.fontes()}).catch(erro)}
- return{get R(){return R},ocupado:()=>!!(R&&R.fazendo)}}
+ /* ---- começo: se o app caiu no meio, continua sozinho ---- */
+ (async()=>{let caiu=null;try{caiu=JSON.parse(localStorage.getItem('gcAnVida')||'null')}catch(e){}vida(0);try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  desenhaCasca();try{await migra();OB=await idb('get',OBRA)||null}catch(e){}if(!vivo)return;
+  if(caiu&&OB&&OB.fotos&&OB.fotos.length&&Date.now()-caiu.t<9e5){obra(1);return}
+  if(pk)carrega(pk);else desenha()})();
+ function desenhaCasca(){$('#cab').innerHTML='<b>Anúncios</b><small>Ficam guardados neste iPhone</small>';C.innerHTML='<div class="vaz" style="position:static;min-height:50vh"><p>Abrindo…</p></div>'}
+ return{get R(){return R},get OB(){return OB},get modo(){return modo},ocupado:()=>!!(R&&R.fazendo)}}
