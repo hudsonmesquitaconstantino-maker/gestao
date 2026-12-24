@@ -1,0 +1,173 @@
+/* Gerador de anúncio da Guimas Car: lê a foto, recorta o carro, cobre a placa e desenha o story em 4K.
+   A foto é usada no tamanho original e nunca sai do aparelho. */
+(function(G){'use strict';
+var A=G.Anuncio||(G.Anuncio={}),BASE=(document.currentScript&&document.currentScript.src||'').replace(/[^/]*$/,'');
+A.BASE=BASE;
+/* ---------- conversa com o leitor (roda por trás, a tela não trava) ---------- */
+var W=null,N=0,P={};A.aoBaixar=null;
+function ia(op,o,tr){if(!W){W=new Worker(A.BASE+'ia.js'+(A.VER?'?v='+A.VER:''),{type:'module'});W.onmessage=function(e){var m=e.data;if(m.t==='baixa'){if(A.aoBaixar)A.aoBaixar(m);return}var p=P[m.id];delete P[m.id];if(p)m.erro?p[1](new Error(m.erro)):p[0](m.r)};
+  W.onerror=function(e){for(var k in P)P[k][1](new Error(e.message||'O leitor parou'));P={};W=null}}
+ return new Promise(function(s,f){var id=++N;P[id]=[s,f];o.op=op;o.id=id;W.postMessage(o,tr||[])})}
+A.fecharIA=function(){if(W){W.terminate();W=null;P={}}};
+function cv(w,h){var c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c}
+function c2(c,r){var x=c.getContext('2d',r?{willReadFrequently:true}:undefined);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';return x}
+A.cv=cv;A.c2=c2;
+function im(src){return new Promise(function(s,f){var i=new Image();i.onload=function(){s(i)};i.onerror=function(){f(new Error('Não consegui abrir essa foto'))};i.src=src})}
+A.abre=function(b){if(b instanceof HTMLImageElement)return Promise.resolve(b);var u=typeof b==='string'?b:URL.createObjectURL(b);return im(u)};
+/* a foto em pé, já girada. O Safari recorta o lugar errado quando pega um pedaço direto da foto deitada do iPhone,
+   então primeiro ela vai inteira para uma tela própria (limite do iPhone: 16 milhões de pontos, bem acima do que o 4K usa) */
+A.normal=function(i){if(i.getContext)return i;var w=i.naturalWidth,h=i.naturalHeight,s=Math.min(1,Math.sqrt(16.6e6/(w*h))),c=cv(w*s,h*s);c2(c).drawImage(i,0,0,c.width,c.height);c.naturalWidth=c.width;c.naturalHeight=c.height;c.arq=i.arq;return c};
+/* pedaço da foto, reduzido em etapas para não perder nitidez */
+function pedaco(img,sx,sy,sw,sh,w,h){w=Math.max(1,Math.round(w));h=Math.max(1,Math.round(h));var c=cv(w,h),x=c2(c,true);
+ if(sw/w<=2&&sh/h<=2){x.drawImage(img,sx,sy,sw,sh,0,0,w,h);return c}
+ var tw=w,th=h;while(sw/tw>2||sh/th>2){tw=Math.min(tw*2,sw);th=Math.min(th*2,sh);if(tw*th>16e6)break}
+ var t=cv(tw,th);c2(t).drawImage(img,sx,sy,sw,sh,0,0,t.width,t.height);
+ while(t.width/w>2||t.height/h>2){var n=cv(Math.max(w,t.width/2),Math.max(h,t.height/2));c2(n).drawImage(t,0,0,n.width,n.height);t=n}
+ x.drawImage(t,0,0,w,h);return c}
+A.pedaco=pedaco;
+
+/* ---------- máscara do carro ---------- */
+function morf(b,w,h,r,cresce){var o=new Uint8Array(b.length),q=new Uint8Array(b.length),v=cresce?1:0,i,x,y,k;
+ for(y=0;y<h;y++){k=-1e9;for(x=0;x<w;x++){i=y*w+x;if(b[i]===v)k=x;o[i]=x-k<=r?v:1-v}k=1e9;for(x=w-1;x>=0;x--){i=y*w+x;if(b[i]===v)k=x;if(k-x<=r)o[i]=v}}
+ for(x=0;x<w;x++){k=-1e9;for(y=0;y<h;y++){i=y*w+x;if(o[i]===v)k=y;q[i]=y-k<=r?v:1-v}k=1e9;for(y=h-1;y>=0;y--){i=y*w+x;if(o[i]===v)k=y;if(k-y<=r)q[i]=v}}return q}
+function ilha(b,w,h,v,todas){var L=new Int32Array(b.length),n=0,mx=0,qual=0,pil=new Int32Array(b.length),tam=[0],borda=[0];
+ for(var s=0;s<b.length;s++){if(b[s]!==v||L[s])continue;n++;var t=0,p=0,bd=0;pil[p++]=s;L[s]=n;while(p){var i=pil[--p],x=i%w,y=(i/w)|0;t++;if(!x||!y||x===w-1||y===h-1)bd=1;
+   if(x&&b[i-1]===v&&!L[i-1]){L[i-1]=n;pil[p++]=i-1}if(x<w-1&&b[i+1]===v&&!L[i+1]){L[i+1]=n;pil[p++]=i+1}if(y&&b[i-w]===v&&!L[i-w]){L[i-w]=n;pil[p++]=i-w}if(y<h-1&&b[i+w]===v&&!L[i+w]){L[i+w]=n;pil[p++]=i+w}}
+  tam.push(t);borda.push(bd);if(t>mx){mx=t;qual=n}}
+ return{L:L,qual:qual,borda:borda,tam:tam}}
+/* fica só com o carro, tapa buraco de roda e vidro, segura a borda suave */
+function limpa(m,w,h){var n=w*h,b=new Uint8Array(n),i;for(i=0;i<n;i++)b[i]=m[i]>127?1:0;
+ var a=ilha(b,w,h,1);for(i=0;i<n;i++)b[i]=a.L[i]===a.qual&&a.qual?1:0;
+ var f=morf(morf(b,w,h,8,true),w,h,8,false);for(i=0;i<n;i++)if(f[i])b[i]=1;
+ f=morf(morf(b,w,h,6,false),w,h,6,true);var fi=new Uint8Array(n);for(i=0;i<n;i++)fi[i]=b[i]&&!f[i]?1:0;var fl=ilha(fi,w,h,1);for(i=0;i<n;i++)if(fi[i]&&fl.tam[fl.L[i]]>70)b[i]=0;
+ var z=ilha(b,w,h,0);for(i=0;i<n;i++)if(!b[i]&&!z.borda[z.L[i]])b[i]=1;
+ var d=morf(b,w,h,3,false),p=morf(b,w,h,3,true),o=new Uint8Array(n);for(i=0;i<n;i++)o[i]=d[i]?255:p[i]?m[i]:0;return o}
+function caixa(m,w,h,c){var x0=w,y0=h,x1=-1,y1=-1;for(var y=0;y<h;y++)for(var x=0;x<w;x++)if(m[y*w+x]>c){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}return x1<0?null:{x0:x0,y0:y0,x1:x1+1,y1:y1+1}}
+function borra(a,w,h,r){var b=new Float32Array(a.length),k=1/(2*r+1),x,y,s;for(y=0;y<h;y++){s=0;var o=y*w;for(x=-r;x<=r;x++)s+=a[o+Math.min(w-1,Math.max(0,x))];for(x=0;x<w;x++){b[o+x]=s*k;s+=a[o+Math.min(w-1,x+r+1)]-a[o+Math.max(0,x-r)]}}
+ var c=new Float32Array(a.length),l=new Float32Array(w);for(x=0;x<w;x++)l[x]=0;for(y=-r;y<=r;y++){o=Math.min(h-1,Math.max(0,y))*w;for(x=0;x<w;x++)l[x]+=b[o+x]}
+ for(y=0;y<h;y++){o=y*w;var e=Math.min(h-1,y+r+1)*w,t=Math.max(0,y-r)*w;for(x=0;x<w;x++){c[o+x]=l[x]*k;l[x]+=b[e+x]-b[t+x]}}return c}
+function aumenta(m,w,h,W2,H2){var c=cv(w,h),x=c2(c),d=x.createImageData(w,h),i;for(i=0;i<m.length;i++){d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=m[i];d.data[i*4+3]=255}x.putImageData(d,0,0);
+ var g=cv(W2,H2),y=c2(g,true);y.drawImage(c,0,0,W2,H2);var q=y.getImageData(0,0,W2,H2).data,o=new Uint8Array(W2*H2);for(i=0;i<o.length;i++)o[i]=q[i*4];return o}
+
+/* ---------- placa ---------- */
+function grad(c){var w=c.width,h=c.height,d=c2(c,true).getImageData(0,0,w,h).data,l=new Float32Array(w*h),i;for(i=0;i<l.length;i++)l[i]=.3*d[i*4]+.5*d[i*4+1]+.2*d[i*4+2];l=borra(l,w,h,1);
+ var gx=new Float32Array(w*h),gy=new Float32Array(w*h);for(var y=1;y<h-1;y++)for(var x=1;x<w-1;x++){i=y*w+x;gx[i]=l[i+1]-l[i-1];gy[i]=l[i+w]-l[i-w]}return{w:w,h:h,gx:gx,gy:gy,l:l}}
+function forca(g,a,b){var dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,n=Math.max(12,Math.round(L/2)),s=0;for(var k=0;k<=n;k++){var t=.05+.9*k/n,x=Math.round(a[0]+dx*t),y=Math.round(a[1]+dy*t);if(x<1||y<1||x>=g.w-1||y>=g.h-1)continue;var i=y*g.w+x;s+=Math.min(60,Math.abs(g.gx[i]*nx+g.gy[i]*ny))}return s/(n+1)}
+/* acha os 4 cantos da placa a partir da caixa do leitor */
+function cantos(img,cx){var bw=cx[2]-cx[0],bh=cx[3]-cx[1],mx=bw*.22,my=bh*.3,sx=cx[0]-mx,sy=cx[1]-my,sw=bw+2*mx,sh=bh+2*my,z=420/sw,c=pedaco(img,sx,sy,sw,sh,420,sh*z),g=grad(c),D=c2(c,true).getImageData(0,0,c.width,c.height).data;
+ /* faixa azul do Mercosul: se sobrou azul para fora da linha de cima, a linha está baixa demais */
+ function azulFora(q){var n=0,k,h1=(q[3][1]-q[0][1]+q[2][1]-q[1][1])/2;for(k=1;k<20;k++){var t=k/20,x=Math.round(q[0][0]+(q[1][0]-q[0][0])*t),y=Math.round(q[0][1]+(q[1][1]-q[0][1])*t-h1*.11);if(x<0||y<0||x>=c.width||y>=c.height)continue;var i=(y*c.width+x)*4;if(D[i+2]>50&&D[i+2]>D[i]*1.4&&D[i+2]>D[i+1]*1.12)n++}return n/19}
+ var B=[mx*z,my*z,(mx+bw)*z,(my+bh)*z],w=B[2]-B[0],h=B[3]-B[1],best=null,q,s;
+ function nota(q){var f=forca(g,q[0],q[1])+forca(g,q[3],q[2])+.7*forca(g,q[0],q[3])+.7*forca(g,q[1],q[2]);
+  var x0=Math.min(q[0][0],q[3][0]),x1=Math.max(q[1][0],q[2][0]),y0=Math.min(q[0][1],q[1][1]),y1=Math.max(q[2][1],q[3][1]),e=Math.abs(x0-B[0])/w+Math.abs(x1-B[2])/w+Math.abs(y0-B[1])/h+Math.abs(y1-B[3])/h;
+  var h1=q[3][1]-q[0][1],h2=q[2][1]-q[1][1],lt=Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1]);if(h1<8||h2<8||lt<20)return-1e9;var rz=lt/((h1+h2)/2),pr=rz>3.15?(rz-3.15)*2:rz<1.5?1.5-rz:0,tp=(q[1][1]-q[0][1])/(q[1][0]-q[0][0]),bt=(q[2][1]-q[3][1])/(q[2][0]-q[3][0]);
+  return f-26*azulFora(q)-38*e-20*pr-30*Math.abs(tp-bt)-14*Math.abs(Math.log(h1/h2))}
+ for(var k=-9;k<=9;k++)for(var v=-1;v<=1;v++){var t=k*.06,al=h-Math.abs(t)*w;if(al<h*.32)continue;var u=v*.12*al;q=t>=0?[[B[0]+Math.max(0,-u),B[1]],[B[2]-Math.max(0,u),B[1]+t*w],[B[2]-Math.max(0,-u),B[3]],[B[0]+Math.max(0,u),B[3]-t*w]]:[[B[0]+Math.max(0,-u),B[1]-t*w],[B[2]-Math.max(0,u),B[1]],[B[2]-Math.max(0,-u),B[3]+t*w],[B[0]+Math.max(0,u),B[3]]];
+  s=nota(q);if(!best||s>best.s)best={s:s,q:q}}
+ q=best.q.map(function(p){return p.slice()});s=best.s;
+ [9,5,3,2,1].forEach(function(p){for(var r=0;r<14;r++){var m=false;var mv=[];for(var i=0;i<4;i++)mv.push([[i,1,0]],[[i,-1,0]],[[i,0,1]],[[i,0,-1]]);[[0,1],[3,2],[0,3],[1,2]].forEach(function(e){mv.push([[e[0],0,1],[e[1],0,1]],[[e[0],0,-1],[e[1],0,-1]],[[e[0],1,0],[e[1],1,0]],[[e[0],-1,0],[e[1],-1,0]])});
+   mv.forEach(function(l){l.forEach(function(d){q[d[0]][0]+=d[1]*p;q[d[0]][1]+=d[2]*p});var n=nota(q);if(n>s+1e-3){s=n;m=true}else l.forEach(function(d){q[d[0]][0]-=d[1]*p;q[d[0]][1]-=d[2]*p})});if(!m)break}});
+ return q.map(function(p){return[sx+p[0]/z,sy+p[1]/z]})}
+A.cantos=cantos;
+var PL=null;
+/* a placa de cortesia, desenhada nítida em qualquer tamanho */
+function placaArte(){if(PL)return PL;var w=1200,h=390,c=cv(w,h),x=c2(c);function rr(a,b,l,t,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+l,b,a+l,b+t,r);x.arcTo(a+l,b+t,a,b+t,r);x.arcTo(a,b+t,a,b,r);x.arcTo(a,b,a+l,b,r);x.closePath()}
+ rr(0,0,w,h,34);x.fillStyle='#0b1630';x.fill();rr(9,9,w-18,h-18,27);x.fillStyle='#f7f8fa';x.fill();x.save();rr(9,9,w-18,h-18,27);x.clip();x.fillStyle='#12265c';x.fillRect(0,0,w,94);x.restore();
+ x.textAlign='center';x.textBaseline='alphabetic';x.fillStyle='#fff';x.font="700 58px 'GC Condensada'";esp(x,'BRASIL',w/2,72,8,'center');
+ x.fillStyle='#12265c';x.font="700 236px 'GC Condensada'";var t='GUIMAS CAR',l=x.measureText(t).width,al=1090;x.save();x.translate(w/2,284);x.scale(al/l,1);x.fillText(t,0,0);x.restore();
+ x.font="700 44px 'GC Condensada'";esp(x,'LOCAÇÃO E GESTÃO DE FROTAS',w/2,345,5,'center');x.fillRect(60,328,170,5);x.fillRect(w-230,328,170,5);
+ [[58,50],[w-58,50]].forEach(function(p){x.beginPath();x.arc(p[0],p[1],15,0,7);x.fillStyle='#aeb6c4';x.fill();x.beginPath();x.arc(p[0],p[1],15,0,7);x.lineWidth=3;x.strokeStyle='#0a1530';x.stroke();x.beginPath();x.moveTo(p[0]-8,p[1]+4);x.lineTo(p[0]+8,p[1]-4);x.stroke()});
+ var m=cv(600,195);c2(m).drawImage(c,0,0,600,195);return PL=[c,m]}
+A.placaArte=placaArte;
+function esp(x,t,px,py,e,al){var l=0,i;for(i=0;i<t.length;i++)l+=x.measureText(t[i]).width+(i?e:0);var q=al==='center'?px-l/2:al==='right'?px-l:px,g=x.textAlign;x.textAlign='left';for(i=0;i<t.length;i++){x.fillText(t[i],q,py);q+=x.measureText(t[i]).width+e}x.textAlign=g;return l}
+/* matriz que leva o ponto da foto para dentro da placa */
+function homo(q,w,h){var s=[[0,0],[w,0],[w,h],[0,h]],M=[],i,j,k;for(i=0;i<4;i++){var x=q[i][0],y=q[i][1],u=s[i][0],v=s[i][1];M.push([x,y,1,0,0,0,-u*x,-u*y,u],[0,0,0,x,y,1,-v*x,-v*y,v])}
+ for(i=0;i<8;i++){var p=i;for(j=i+1;j<8;j++)if(Math.abs(M[j][i])>Math.abs(M[p][i]))p=j;var t=M[i];M[i]=M[p];M[p]=t;for(j=0;j<8;j++)if(j!==i){var f=M[j][i]/M[i][i];for(k=i;k<9;k++)M[j][k]-=f*M[i][k]}}
+ return M.map(function(r,i){return r[8]/r[i]})}
+function cresce(q,f){var cx=0,cy=0;q.forEach(function(p){cx+=p[0]/4;cy+=p[1]/4});return q.map(function(p){return[cx+(p[0]-cx)*f,cy+(p[1]-cy)*f]})}
+/* cola a placa de cortesia por cima da real, na mesma inclinação e com a luz da foto */
+function cobre(c,q0){var q=cresce(q0,1.075),x0=1e9,y0=1e9,x1=0,y1=0;q.forEach(function(p){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});x0=Math.max(0,Math.floor(x0)-2);y0=Math.max(0,Math.floor(y0)-2);x1=Math.min(c.width,Math.ceil(x1)+2);y1=Math.min(c.height,Math.ceil(y1)+2);
+ var w=x1-x0,h=y1-y0;if(w<4||h<4)return;var ctx=c2(c,true),D=ctx.getImageData(x0,y0,w,h),d=D.data,art=placaArte()[w>620?0:1],aw=art.width,ah=art.height,S=c2(art,true).getImageData(0,0,aw,ah).data,H=homo(q,aw,ah);
+ var hi=[],i,j;var Hq=homo(q0,1,1);for(j=0;j<h;j+=2)for(i=0;i<w;i+=2){var X=i+x0,Y=j+y0,z=Hq[6]*X+Hq[7]*Y+1,u=(Hq[0]*X+Hq[1]*Y+Hq[2])/z,v=(Hq[3]*X+Hq[4]*Y+Hq[5])/z;if(u>.04&&u<.96&&v>.32&&v<.94){var k=(j*w+i)*4;hi.push([d[k]+d[k+1]+d[k+2],d[k],d[k+1],d[k+2]])}}
+ var L=[1,1,1];if(hi.length>30){hi.sort(function(a,b){return b[0]-a[0]});var n=Math.max(8,hi.length*.3|0),s=[0,0,0];for(i=0;i<n;i++){s[0]+=hi[i][1];s[1]+=hi[i][2];s[2]+=hi[i][3]}var md=(s[0]+s[1]+s[2])/3/n;L=s.map(function(t){var c=t/n/247;return Math.min(1,Math.max(.74,c*.8+md/247*.2))})}
+ var N=4;for(j=0;j<h;j++)for(i=0;i<w;i++){var r=0,g=0,b=0,a=0;for(var m=0;m<N*N;m++){X=i+x0+((m%N)+.5)/N;Y=j+y0+((m/N|0)+.5)/N;z=H[6]*X+H[7]*Y+1;u=(H[0]*X+H[1]*Y+H[2])/z;v=(H[3]*X+H[4]*Y+H[5])/z;if(u<0||v<0||u>=aw||v>=ah)continue;k=((v|0)*aw+(u|0))*4;var al=S[k+3]/255;r+=S[k]*al;g+=S[k+1]*al;b+=S[k+2]*al;a+=al}
+  if(!a)continue;k=(j*w+i)*4;a/=N*N;r/=N*N;g/=N*N;b/=N*N;d[k]=d[k]*(1-a)+r*L[0];d[k+1]=d[k+1]*(1-a)+g*L[1];d[k+2]=d[k+2]*(1-a)+b*L[2];d[k+3]=Math.max(d[k+3],a*255)}
+ ctx.putImageData(D,x0,y0)}
+A.cobre=cobre;
+
+/* ---------- da foto ao carro recortado ---------- */
+var LARG=2092; /* largura do carro no story 4K */
+A.fontes=function(){if(A._f)return A._f;var l=[["GC Condensada",'bc700.woff2',{weight:'700'}],["GC Condensada",'bc800i.woff2',{weight:'800',style:'italic'}]].map(function(f){var k=new FontFace(f[0],'url('+BASE+f[1]+')',f[2]);return k.load().then(function(x){document.fonts.add(x)})});
+ l.push.apply(l,['logo-azul','logo-cor','logo-branca'].map(function(n){return im(BASE+n+'.png').then(function(i){A['_'+n]=i})}));return A._f=Promise.all(l)};
+A.lerPlacas=async function(img,r){img=A.normal(img);r=r||[0,0,img.naturalWidth,img.naturalHeight];var sw=r[2]-r[0],sh=r[3]-r[1],k=512/Math.max(sw,sh),p=pedaco(img,r[0],r[1],sw,sh,sw*k,sh*k),c=cv(512,512),x=c2(c,true),ox=(512-p.width)/2|0,oy=(512-p.height)/2|0;x.fillStyle='rgb(114,114,114)';x.fillRect(0,0,512,512);x.drawImage(p,ox,oy);
+ var d=x.getImageData(0,0,512,512).data,o=await ia('placa',{px:d},[d.buffer]);o=o.filter(function(b){return b[4]>.3}).map(function(b){return{cx:[r[0]+(b[0]-ox)/k,r[1]+(b[1]-oy)/k,r[0]+(b[2]-ox)/k,r[1]+(b[3]-oy)/k],conf:b[4]}});
+ for(var i=0;i<o.length;i++){var q=o[i].cx,mx=(q[2]-q[0])*.02,my=(q[3]-q[1])*.02,l=pedaco(img,q[0]-mx,q[1]-my,q[2]-q[0]+2*mx,q[3]-q[1]+2*my,128,64),e=c2(l,true).getImageData(0,0,128,64).data;o[i].txt=await ia('letras',{px:e},[e.buffer])}
+ return o.sort(function(a,b){return b.conf*(b.cx[2]-b.cx[0])-a.conf*(a.cx[2]-a.cx[0])})};
+async function masc(img,r){var c=pedaco(img,r[0],r[1],r[2]-r[0],r[3]-r[1],1024,1024),d=c2(c,true).getImageData(0,0,1024,1024).data;return limpa(await ia('recorte',{px:d},[d.buffer]),1024,1024)}
+/* devolve o carro solto do fundo, no tamanho do 4K, com a borda pronta */
+A.recorta=async function(img,passo,achou){passo=passo||function(){};img=A.normal(img);var w=img.naturalWidth,h=img.naturalHeight,t=[];
+ var m=cv(64,64),mx=c2(m,true);mx.drawImage(img,0,0,64,64);var a=mx.getImageData(0,0,64,64).data,vaz=0;for(var i=3;i<a.length;i+=4)if(a[i]<8)vaz++;
+ var o={pronto:vaz>200};
+ if(o.pronto){passo('carro');var s=Math.min(1,1400/Math.max(w,h)),k=cv(w*s,h*s),kx=c2(k,true);kx.drawImage(img,0,0,k.width,k.height);var kd=kx.getImageData(0,0,k.width,k.height).data,al=new Uint8Array(k.width*k.height);for(i=0;i<al.length;i++)al[i]=kd[i*4+3];var bx=caixa(al,k.width,k.height,60);if(!bx)throw new Error('Essa imagem está vazia');
+  o.r=[bx.x0/s,bx.y0/s,bx.x1/s,bx.y1/s]}
+ else{passo('carro');var m1=await masc(img,[0,0,w,h]),b=caixa(m1,1024,1024,127);if(!b)throw new Error('Não achei o carro nessa foto');o.r=[b.x0*w/1024,b.y0*h/1024,b.x1*w/1024,b.y1*h/1024]}
+ var lw=o.r[2]-o.r[0],lh=o.r[3]-o.r[1],px=lw*.06,py=lh*.08,R=o.R=[Math.max(0,o.r[0]-px),Math.max(0,o.r[1]-py),Math.min(w,o.r[2]+px),Math.min(h,o.r[3]+py)].map(Math.round);
+ passo('placa');o.placas=await A.lerPlacas(img,R);o.placas=o.placas.filter(function(p){var x=(p.cx[0]+p.cx[2])/2,y=(p.cx[1]+p.cx[3])/2;return x>o.r[0]&&x<o.r[2]&&y>o.r[1]+lh*.25&&y<o.r[3]&&(p.cx[2]-p.cx[0])>lw*.05&&(p.txt.length>4||p.conf>.6)});
+ var pl=o.placas[0];o.q=pl?cantos(img,pl.cx):null;if(achou)achou(pl?pl.txt:'');
+ o.k=Math.min(LARG/lw,1800/(R[3]-R[1]),2600/(R[2]-R[0]));o.nitido=1/o.k;
+ o.foto=pedaco(img,R[0],R[1],R[2]-R[0],R[3]-R[1],(R[2]-R[0])*o.k,(R[3]-R[1])*o.k);var W2=o.foto.width,H2=o.foto.height;
+ if(o.pronto){var fd=c2(o.foto,true).getImageData(0,0,W2,H2).data;o.m=new Uint8Array(W2*H2);for(i=0;i<o.m.length;i++)o.m[i]=fd[i*4+3]}
+ else{passo('borda');o.m=aumenta(await masc(img,R),1024,1024,W2,H2)}
+ img.width=img.height=1;A.acaba(o);return o};
+/* borda lisa, sem halo do fundo antigo, e a placa por cima */
+A.acaba=function(o){var c=cv(o.foto.width,o.foto.height),x=c2(c,true),w=c.width,h=c.height;x.drawImage(o.foto,0,0);var D=x.getImageData(0,0,w,h),d=D.data,m,i,n=w*h;
+ if(o.pronto&&!o.mexeu){m=new Float32Array(n);for(i=0;i<n;i++)m[i]=o.m[i]/255}
+ else{m=borra(borra(o.m,w,h,3),w,h,3);for(i=0;i<n;i++){var v=(m[i]/255-.44)/.22;v=v<0?0:v>1?1:v;m[i]=v*v*(3-2*v)}
+  /* cor da beirada puxada de dentro do carro */
+  var fim=new Uint8Array(n),bd=[],r0=borra(o.m,w,h,5);for(i=0;i<n;i++){if(r0[i]>250)fim[i]=1;else if(m[i]>.01)bd.push(i)}
+  for(var p=0;p<14&&bd.length;p++){var rs=[],nv=[];for(var k=0;k<bd.length;k++){i=bd[k];var X=i%w,s0=0,s1=0,s2=0,q=0;for(var dy=-1;dy<2;dy++)for(var dx=-1;dx<2;dx++){if(X+dx<0||X+dx>=w)continue;var j=i+dy*w+dx;if(j<0||j>=n||fim[j]!==1)continue;j*=4;s0+=d[j];s1+=d[j+1];s2+=d[j+2];q++}if(q)nv.push(i,s0/q,s1/q,s2/q);else rs.push(i)}
+   for(k=0;k<nv.length;k+=4){i=nv[k];var f=p<3?.35:.85,z=i*4;d[z]+=(nv[k+1]-d[z])*f;d[z+1]+=(nv[k+2]-d[z+1])*f;d[z+2]+=(nv[k+3]-d[z+2])*f;fim[i]=1}bd=rs}}
+ for(i=0;i<n;i++)d[i*4+3]=m[i]*255+.5;x.putImageData(D,0,0);
+ if(o.q&&!o.semPlaca)cobre(c,o.q.map(function(p){return[(p[0]-o.R[0])*o.k,(p[1]-o.R[1])*o.k]}));
+ var bx=null,x0=w,y0=h,x1=0,y1=0,fundo=[],topo;for(var cx=0;cx<w;cx+=2){var ult=-1,pri=-1;for(var cy=0;cy<h;cy+=2)if(m[cy*w+cx]>.5){if(pri<0)pri=cy;ult=cy}if(ult<0)continue;if(cx<x0)x0=cx;if(cx>x1)x1=cx;if(pri<y0)y0=pri;if(ult>y1)y1=ult;fundo.push([cx,ult])}
+ o.c=c;o.b={x0:x0,y0:y0,x1:x1+2,y1:y1+2};o.fundo=fundo;return o};
+/* borracha e pincel: raio e pontos em pixels do carro */
+A.risca=function(o,pts,r,poe){var c=cv(o.foto.width,o.foto.height),x=c2(c,true),i;x.lineCap=x.lineJoin='round';x.lineWidth=2*r;x.strokeStyle=x.fillStyle='#fff';x.beginPath();x.moveTo(pts[0][0],pts[0][1]);pts.forEach(function(p){x.lineTo(p[0]+.01,p[1])});x.stroke();var d=x.getImageData(0,0,c.width,c.height).data;for(i=0;i<o.m.length;i++)if(d[i*4+3]>127)o.m[i]=poe?255:0;o.mexeu=1};
+
+/* ---------- desenho ---------- */
+function casco(p){var h=[];p.forEach(function(q){while(h.length>1){var a=h[h.length-2],b=h[h.length-1];if((b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0])>=0)h.pop();else break}h.push(q)});return h}
+/* o carro com a sombra no chão. x,y = centro e base do carro; w = largura */
+function poeCarro(ctx,o,cx,base,w,esc){var b=o.b,k=w/(b.x1-b.x0),dx=cx-(b.x0+b.x1)/2*k,dy=base-b.y1*k,H=b.y1-b.y0,f=casco(o.fundo.filter(function(p){return p[1]>b.y0+H*.55}));
+ ctx.save();ctx.shadowColor='rgba(6,12,30,'+esc*.55+')';var off=20000,E=ctx.getTransform().a;[[.052,1.5],[.018,.6]].forEach(function(s,i){ctx.shadowBlur=w*s[0]*E;ctx.shadowOffsetX=off*E;ctx.shadowOffsetY=w*.006*s[1]*E;ctx.beginPath();var sobe=H*(i?.10:.13);f.forEach(function(p,n){var X=dx+p[0]*k-off,Y=dy+(p[1]-(i?H*.02:0))*k;n?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});for(var n=f.length-1;n>=0;n--)ctx.lineTo(dx+f[n][0]*k-off,dy+(f[n][1]-sobe)*k);ctx.closePath();ctx.fillStyle='#000';ctx.fill()});ctx.restore();
+ ctx.drawImage(o.c,dx,dy,o.c.width*k,o.c.height*k)}
+A.poeCarro=poeCarro;
+var AZUL='#0D1B3E',OURO='#F2A900',VERDE='#007F80',ANIL='#14295C',BR='#FFFFFF';
+A.CORES={ouro:{fundo:OURO,letra:AZUL,texto:AZUL,tag:AZUL,tagL:OURO,faixa:AZUL,faixaL:BR,logo:'logo-azul',esc:1},
+ verde:{fundo:VERDE,letra:BR,texto:BR,tag:OURO,tagL:AZUL,faixa:AZUL,faixaL:BR,logo:'logo-branca',esc:1},
+ azul:{fundo:ANIL,letra:OURO,texto:BR,tag:OURO,tagL:AZUL,faixa:OURO,faixaL:AZUL,logo:'logo-cor',esc:1.4}};
+function fI(s){return "italic 800 "+s+"px 'GC Condensada'"}function fN(s){return "700 "+s+"px 'GC Condensada'"}
+function cabe(x,t,f,s,l){x.font=f(s);var w=x.measureText(t).width;return w>l?s*l/w:s}
+function topo(x,p,tag,y){x.drawImage(A['_'+p.logo],52,y,352,97.5);if(!tag)return;x.font=fI(70);var w=x.measureText(tag).width+52;x.fillStyle=p.tag;x.fillRect(1028-w,y+2,w,94);x.fillStyle=p.tagL;x.textAlign='left';x.fillText(tag,1028-w+24,y+73)}
+function faixa(x,p,t,h){x.fillStyle=p.faixa;x.fillRect(0,1920-h,1080,h);if(!t)return;x.fillStyle=p.faixaL;x.textAlign='left';x.font=fN(cabe(x,t,fN,58,976));x.fillText(t,52,1920-h+88)}
+function quadro(W){var c=cv(W,W*16/9),x=c2(c);x.scale(W/1080,W/1080);x.textBaseline='alphabetic';return[c,x]}
+/* Story principal: o nome gigante com o carro na frente */
+A.story=function(o,d,cor,W){var q=quadro(W||2160),x=q[1],p=A.CORES[cor]||A.CORES.ouro;x.fillStyle=p.fundo;x.fillRect(0,0,1080,1920);topo(x,p,'DISPONÍVEL',196);
+ x.font=fI(100);var g=d.grande,lw=x.measureText(g).width,s=Math.min(470,97600/lw),cap=s*.7,es=Math.min(1.38,Math.max(1,292/cap)),y=778;x.fillStyle=p.letra;x.textAlign='left';x.save();x.translate(46,y);x.scale(1,es);x.font=fI(s);x.fillText(g,0,0);x.restore();
+ var yy=y-cap*es-34;x.font=fI(cabe(x,d.linha,fI,116,700));x.fillText(d.linha,52,yy);x.font=fI(116);x.textAlign='right';x.fillText(d.ano,1028,yy);
+ var b=o.b,r=(b.y1-b.y0)/(b.x1-b.x0),w=Math.min(1046,624/r);poeCarro(x,o,540,1254,w,p.esc);
+ x.textAlign='left';x.fillStyle=p.letra;x.font=fI(cabe(x,d.motor,fI,122,976));x.fillText(d.motor,52,1412);x.fillStyle=p.texto;d.frases.forEach(function(t,i){x.font=fN(cabe(x,t,fN,52,976));x.fillText(t,52,1484+i*58)});
+ faixa(x,p,d.chama,330);return q[0]};
+/* Segundo story: painel e traseira */
+A.dentro=function(tras,foto,d,cor,W,foco){foto=A.normal(foto);var q=quadro(W||2160),x=q[1],p=A.CORES[cor]||A.CORES.ouro,K=(W||2160)/1080;x.fillStyle=p.fundo;x.fillRect(0,0,1080,1920);topo(x,p,d.curto,196);
+ x.fillStyle=p.letra;x.textAlign='left';var t='POR DENTRO';x.font=fI(100);var s=97600/x.measureText(t).width;x.font=fI(s);var cap=s*.7;x.fillText(t,48,340+cap);var y0=Math.round(340+cap+34),y1=tras?1210:1590,h=y1-y0,iw=foto.naturalWidth,ih=foto.naturalHeight,sw=iw,sh=iw*h/1080;if(sh>ih){sh=ih;sw=ih*1080/h}
+ var fy=foco==null?.66:foco,sy=Math.min(ih-sh,Math.max(0,ih*fy-sh/2));x.drawImage(pedaco(foto,(iw-sw)/2,sy,sw,sh,1080*K,h*K),0,y0,1080,h);
+ if(tras){var b=tras.b,r=(b.y1-b.y0)/(b.x1-b.x0),w=Math.min(980,560/r);poeCarro(x,tras,540,1556,w,p.esc)}
+ faixa(x,p,d.chama2||d.chama,330);return q[0]};
+/* Abertura da semana: todos os disponíveis em faixas */
+A.lista=function(l,W){var q=quadro(W||2160),x=q[1],p=A.CORES.azul,n=Math.max(1,l.length);x.fillStyle=AZUL;x.fillRect(0,0,1080,1920);x.drawImage(A['_logo-cor'],52,176,352,97.5);x.fillStyle=OURO;x.textAlign='left';var t=l.length===1?'DISPONÍVEL':'DISPONÍVEIS';x.font=fI(100);var s=97600/x.measureText(t).width;x.font=fI(s);x.fillText(t,48,340+s*.7);
+ var y0=Math.round(340+s*.7+36),y1=1586,h=(y1-y0)/n,c=[[OURO,AZUL],[VERDE,BR]];l.forEach(function(i,k){x.fillStyle=c[k%2][0];x.fillRect(0,y0+h*k,1080,h+1)});
+ l.forEach(function(i,k){var y=y0+h*k,f=c[k%2][1],e=Math.min(1,h/212);if(i.o){var b=i.o.b,r=(b.y1-b.y0)/(b.x1-b.x0),w=Math.min(h<250?400:h<340?470:540,h*1.04/r);poeCarro(x,i.o,1050-Math.max(w,300)/2,y+h*.93,w,1)}
+  x.fillStyle=f;x.textAlign='left';var a=Math.min(1.25,Math.max(.62,h/212)),tt=cabe(x,i.nome,fI,100*a,i.o?(h<250?570:h<340?500:430):976),st=44*Math.min(1.15,Math.max(.8,a));x.font=fI(tt);var alt=tt*.7+18*a+st*.72,ty=y+(h-alt)/2+tt*.7;x.fillText(i.nome,52,ty);x.font=fN(st);x.fillText(i.sub,52,ty+18*a+st*.72)});
+ x.fillStyle=BR;['Aluguel para rodar de aplicativo, com KM livre.','Escolha o seu e chama no WhatsApp'].forEach(function(t,i){x.font=fN(50);x.fillText(t,52,1670+i*57)});return q[0]};
+A.blob=function(c,tipo,q){return new Promise(function(s){c.toBlob(s,tipo||'image/png',q)})};
+})(window);
