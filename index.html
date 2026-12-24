@@ -1700,7 +1700,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=380; var APP_DATE='24/12/2026';
+var APP_VER=381; var APP_DATE='24/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -4000,12 +4000,13 @@ function _fichaTabHtml(pk,T){
  }else if(T==='hist'){
   /* v182: peças trocadas (bomba d'água, embreagem, alternador…) logo no topo do Histórico, abertas */
   var COMPS=[['vela','Vela'],['cabos','Cabos de vela'],['embreagem','Embreagem'],['bateria','Bateria'],['alternador','Alternador'],['arranque','Arranque'],['freios','Freios (pastilha)'],['ventoinha','Ventoinha'],['radiador','Radiador'],['caixaDir','Caixa de direção'],['bombaAgua','Bomba d\'água'],['motor','Motor (cabeçote/bloco)']];
-  if(!c.temCorreia)COMPS.unshift(['comando','Corrente de comando']);
+  if(!c.temCorreia)COMPS.unshift(['comando','Corrente de comando']);else COMPS.unshift(['correia','Correia dentada']);
+  COMPS.unshift(['oleo','Óleo do motor']);
   /* v297: lupa dentro do carro — achar uma peça/serviço só deste carro, da troca mais recente para trás */
   h+='<div class="g2busca fhBusca"><span aria-hidden="true">🔎</span><input id="fhQ" type="search" autocomplete="off" autocorrect="off" placeholder="Buscar peça ou serviço neste carro" oninput="fhBusca(\''+pk+'\',this.value)"></div><div id="fhRes"></div><div id="fhResto">';
   h+='<div class="g2sub" id="g2Pecas"><span>Peças trocadas</span><button class="g2link" onclick="editarTrocas(\''+pk+'\')">Corrigir</button></div><div class="card g2pecas" style="margin:0 0 8px">'+
    ((c.trocasPainel&&c.trocasPainel.length)?(function(e){return '<div class="sub" style="margin:0 0 6px">🔁 Km alterado em '+dataBR(e.data)+': '+fmtKm(e.kmAntes)+' → '+fmtKm(e.kmDepois)+' km. Os km abaixo já estão na conta nova.</div>'})(c.trocasPainel[c.trocasPainel.length-1]):'');
-  COMPS.forEach(function(par){var u=(c.ultTrocas||{})[par[0]];
+  COMPS.forEach(function(par){var u=(par[0]==='oleo'||par[0]==='correia')&&window.vdUlt?vdUlt(c,par[0]):(c.ultTrocas||{})[par[0]];
    var val=(u&&(u.km||u.data)?(_kmU(u)+(u.km&&u.data?' · ':'')+(u.data?dataBR(u.data)+_haCurto(u.data):'')):'—');
    var abre=(u&&u.mid&&S.manutencoes&&S.manutencoes[u.mid]);
    h+='<div class="kv'+(abre?' tap':'')+'"'+(abre?' onclick="verManut(\''+u.mid+'\')"':'')+'><b>'+par[1]+'</b><span>'+val+(par[0]==='bateria'&&typeof _batVeioTxt==='function'?_batVeioTxt(u):'')+(abre?' <span style="opacity:.45">›</span>':'')+'</span></div>'});
@@ -16677,6 +16678,21 @@ input:focus,select:focus,textarea:focus{border-color:rgba(255,255,255,.35)!impor
 .gxVazio{font-size:14px;color:var(--tx2);text-align:center;padding:14px 0}
 /* ---------- FICHA DO CARRO ---------- */
 .gxAneis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 0}
+/* v381 (Hudson 24/12): a data da última troca à vista, sem precisar tocar */
+.gxAneis.vd{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gxVd{position:relative;border-radius:20px;padding:13px 12px 12px 14px;background:#16171A;border:1px solid var(--bord);box-shadow:var(--gxhi);cursor:pointer;transition:transform .35s var(--gxm);min-width:0}
+.gxVd.um{grid-column:1/-1}.gxVd:active{transform:scale(.97)}
+.gxVd .c{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}.gxVd .c b{font-size:14px;font-weight:650;color:var(--tx2);line-height:1.2}.gxVd .c b i{font-style:normal;font-weight:500;white-space:nowrap}
+.gxVd svg{width:30px;height:30px;display:block;flex:none}.gxVd circle{fill:none;stroke-width:7}.gxVd .t{stroke:rgba(255,255,255,.1)}
+.gxVd .v{stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset 1s var(--gxm)}
+.gxVd .d{font-size:21px;font-weight:650;letter-spacing:-.025em;color:var(--tx);line-height:1.15;margin-top:5px;font-variant-numeric:tabular-nums;white-space:nowrap}.gxVd .d.nd{font-size:16px;color:var(--tx2);font-weight:550;letter-spacing:0;white-space:normal}
+.gxVd small{display:block;font-size:13px;color:var(--tx2);line-height:1.35;margin-top:2px}.gxVd .f{font-size:14px;font-weight:600;color:var(--tx);margin-top:7px;line-height:1.25}
+.gxDc{display:flex;align-items:center;gap:9px;border-radius:16px;min-height:50px;padding:8px 12px;background:#16171A;border:1px solid var(--bord);cursor:pointer;min-width:0}.gxDc.um{grid-column:1/-1}
+.gxDc>i{width:9px;height:9px;border-radius:50%;flex:none}.gxDc span{min-width:0;font-size:13px;color:var(--tx2);line-height:1.3}.gxDc b{color:var(--tx);font-weight:650;font-size:14px}
+@media(max-width:350px){.gxVd{padding:12px 10px}.gxVd .d{font-size:18px}.gxVd svg{width:24px;height:24px}}
+.vdH{font-size:34px;font-weight:650;letter-spacing:-.03em;line-height:1.1;margin:14px 0 2px;font-variant-numeric:tabular-nums}.vdS{font-size:15.5px;color:var(--tx2);margin-bottom:14px}
+.vdC{border-radius:20px;background:#16171A;border:1px solid var(--bord);padding:3px 15px;margin:0 0 12px}.vdL{display:flex;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid var(--bord);font-size:15px;line-height:1.35}.vdL:first-child{border-top:0}.vdL span{color:var(--tx2);flex:none}.vdL b{font-weight:600;text-align:right;min-width:0;overflow-wrap:anywhere}
+.vdT{font-size:17px;font-weight:650;margin:20px 2px 9px}.vdR{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--bord);cursor:pointer}.vdR:first-child{border-top:0}.vdR div{flex:1;min-width:0}.vdR b{display:block;font-size:15.5px;font-weight:600}.vdR small{display:block;font-size:13.5px;color:var(--tx2);line-height:1.35}
 .gxAnel{border-radius:20px;padding:12px 4px 10px;text-align:center;background:#16171A;border:1px solid var(--bord);box-shadow:var(--gxhi);cursor:pointer;transition:transform .35s var(--gxm)}
 .gxAnel:active{transform:scale(.95)}
 .gxAnel svg{width:56px;height:56px;display:block;margin:0 auto}.gxAnel circle{fill:none;stroke-width:6}.gxAnel .t{stroke:rgba(255,255,255,.09)}
@@ -16973,21 +16989,48 @@ window.vHoje=vHoje=function(){G2AL=new Map();try{return gxPend()}catch(e){try{co
 window.gxFazerContrato=function(pk){try{closeSheet()}catch(e){}go(2);setTimeout(function(){try{n3cEscolher(pk)}catch(e){}},120)};
 
 /* ---------- FICHA DO CARRO: anéis, ações redondas ---------- */
-function aneis(sb,pk,semAnim){var sa=sb.querySelector('.g2saude');if(!sa||sb.querySelector('.gxAneis'))return;
+/* v381 (Hudson 24/12): óleo e correia mostram a DATA da troca na própria ficha. O anel tinha escondido a linha
+   "última: km · data" e o toque caía direto na tela de ajuste. Agora o toque abre a vida daquela peça. */
+var VDR={oleo:[/[óo]leo/i,/c[âa]mbio|marcha|dire[çc][ãa]o|freio/i],correia:[/correia/i,/acess[óo]rio|poli|alternador/i]};
+function vdServ(k,x){return VDR[k][0].test(x)&&!VDR[k][1].test(x)}
+/* o dia é o de quem fez a troca, não o fim da manutenção inteira (que pode ter seguido por outro serviço) */
+function vdDia(m,k){var d='';(m&&m.blocos||[]).some(function(b){if((b.servicos||[]).some(function(x){return vdServ(k,x)})){d=b.dataFim||b.dataIni||'';return true}});return d||(m?_dtManut(m):'')}
+window.vdUlt=function(c,k){var u=(c.ultTrocas||{})[k];if(!u||!(u.km||u.data))return null;var m=u.mid&&S.manutencoes&&S.manutencoes[u.mid],dt=m&&u.src!=='manual'?vdDia(m,k)||u.data:u.data;return{km:u.km,kmPainelAntigo:u.kmPainelAntigo,mid:u.mid,src:u.src,data:dt,indo:!!(dt&&dt>hoje())}};
+function vdDados(c,k){var u=vdUlt(c,k);var km=_g2Km(c),px=Number(k==='oleo'?c.proxOleoKm:c.proxCorreiaKm)||0,iv=Number(k==='oleo'?c.oleoIntervalo:c.correiaIntervalo)||(k==='oleo'?10000:60000),f=px&&km?px-km:null,per=k==='oleo'?2000:8000;
+ return{u:u,km:km,px:px,f:f,pc:f==null?0:Math.max(0,Math.min(1,f/iv)),cor:f==null?'#6B6E74':f<=0?'#FF6B63':f<=per?'#E3BF78':'#8ED1AA',ft:f==null?(px?'sem km do carro':'sem previsão'):f<=0?'passou '+fmtKm(-f)+' km':'faltam '+fmtKm(f)+' km'}}
+function vdHa(iso){return typeof _haDias==='function'?_haTxt(_haDias(iso)):''}
+function vdCard(c,pk,k,um){var d=vdDados(c,k),u=d.u,r=24,cc=2*Math.PI*r,ha=u&&u.data?vdHa(u.data):'',kt=u&&u.km?_kmU(u):'';
+ return '<div class="gxVd'+(um?' um':'')+'" role="button" tabindex="0" onclick="vidaPeca(\''+pk+'\',\''+k+'\')"><div class="c"><b>'+(k==='oleo'?'Óleo trocado':'Correia trocada')+'</b><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="t" cx="28" cy="28" r="'+r+'"/>'+(d.f==null?'':'<circle class="v" cx="28" cy="28" r="'+r+'" stroke="'+d.cor+'" stroke-dasharray="'+cc.toFixed(1)+'" stroke-dashoffset="'+cc.toFixed(1)+'" data-o="'+(cc*(1-Math.max(.03,d.pc))).toFixed(1)+'"/>')+'</svg></div>'+
+  (u&&u.indo?'<div class="d nd">trocando agora</div>':u&&u.data?'<div class="d">'+dataBR(u.data)+'</div>':'<div class="d nd">'+(kt?'sem a data':'troca não lançada')+'</div>')+
+  (ha||kt||(u&&u.indo)?'<small>'+(u.indo?(function(){var x=manutsDoCarro(pk).filter(function(m){try{return m.id!==u.mid&&!!detectarComponentes(m).comps[k]}catch(e){return false}}).pop(),q=x&&vdDia(x,k);return q?'antes foi '+dataBR(q)+(kt?'<br>':''):'manutenção aberta'+(kt?'<br>':'')})():ha?esc(ha)+(kt?'<br>':''):'')+(kt?'com '+kt:'')+'</small>':'')+'<div class="f"'+(d.f!=null&&d.cor!=='#8ED1AA'?' style="color:'+d.cor+'"':'')+'>'+d.ft+'</div></div>'}
+function aneis(sb,pk,semAnim){var sa=sb.querySelector('.g2saude'),c=S.carros[pk];if(!sa||!c||sb.querySelector('.gxAneis'))return;
  var bars=[].slice.call(sa.querySelectorAll('.g2bar'));if(!bars.length)return;
- var h='<div class="gxAneis">'+bars.map(function(b,i){var bt=b.querySelector('.g2barT b'),sp=b.querySelector('.g2barT span'),iL=b.querySelector('.g2barL i');
-  var tit=bt?(bt.firstChild&&bt.firstChild.nodeType===3?bt.firstChild.textContent:bt.textContent).trim():'';tit=tit.replace('Documento (CRLV)','CRLV').replace('Correia dentada','Correia');
-  var val=sp?sp.textContent.trim():'',w=iL?parseFloat(iL.style.width)||0:0,bg=iL?iL.style.background||'':'';
-  var cor=/red/.test(bg)?'#FF6B63':/warn|ac\b|ambar|amber/.test(bg)?'#E3BF78':/ok|green|verde/.test(bg)?'#8ED1AA':'#F2F3F4';
-  if(/vencid|atrasad|passou/i.test(val))cor='#FF6B63';
-  var r=24,cc=2*Math.PI*r,pc=Math.max(0,Math.min(100,w))/100;
-  val=val.replace(/^faltam /,'faltam ').replace('exercício ','').replace('vistoria ','');
-  return '<div class="gxAnel" role="button" tabindex="0" data-i="'+i+'"><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="t" cx="28" cy="28" r="'+r+'"/><circle class="v" cx="28" cy="28" r="'+r+'" stroke="'+cor+'" stroke-dasharray="'+cc.toFixed(1)+'" stroke-dashoffset="'+cc.toFixed(1)+'" data-o="'+(cc*(1-pc)).toFixed(1)+'"/></svg><b>'+esc(tit)+'</b><small>'+esc(val)+'</small></div>'}).join('')+'</div>';
+ var doc=bars.filter(function(b){return /CRLV|GNV/.test((b.querySelector('.g2barT b')||{}).textContent||'')});
+ var h='<div class="gxAneis vd">'+vdCard(c,pk,'oleo',!c.temCorreia)+(c.temCorreia?vdCard(c,pk,'correia'):'')+doc.map(function(b,i){var tit=/GNV/.test(b.querySelector('.g2barT b').textContent)?'GNV':'CRLV',val=((b.querySelector('.g2barT span')||{}).textContent||'').trim().replace('exercício ','').replace('vistoria ',''),bg=((b.querySelector('.g2barL i')||{}).style||{}).background||'',sub=((b.querySelector('.g2barS')||{}).textContent||'').trim().replace(/cilindro: requalificar em \d\d\//,'cilindro até ');
+   var cor=/red/.test(bg)||/vencid|atrasad/i.test(val)?'#FF6B63':/ac\b|warn/.test(bg)?'#E3BF78':/ok/.test(bg)?'#8ED1AA':'#6B6E74';
+   return '<div class="gxDc'+(doc.length===1?' um':'')+'" role="button" tabindex="0" data-i="'+i+'"><i style="background:'+cor+'"></i><span><b>'+tit+'</b> '+esc(val)+(sub?'<br>'+esc(sub):'')+'</span></div>'}).join('')+'</div>';
  sa.insertAdjacentHTML('beforebegin',h);var ar=sb.querySelector('.gxAneis');
- [].forEach.call(ar.querySelectorAll('.gxAnel'),function(el){var b=bars[+el.getAttribute('data-i')];el.onclick=function(){b.click()};el.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();b.click()}}});
+ [].forEach.call(ar.querySelectorAll('.gxDc'),function(el){var b=doc[+el.getAttribute('data-i')];el.onclick=function(){b.click()}});
+ [].forEach.call(ar.children,function(el){el.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}}});
  sa.style.display='none';
  if(semAnim){[].forEach.call(ar.querySelectorAll('.v'),function(c){c.style.transition='none';c.style.strokeDashoffset=c.getAttribute('data-o')});return}
  setTimeout(function(){[].forEach.call(ar.querySelectorAll('.v'),function(c){c.style.strokeDashoffset=c.getAttribute('data-o')})},90)}
+/* toque no óleo ou na correia: quando trocou, com que km, quem fez, o que usou e as trocas de antes */
+window.vidaPeca=function(pk,k){var c=S.carros[pk];if(!c)return;var d=vdDados(c,k),u=d.u,ol=k==='oleo';
+ var tr=manutsDoCarro(pk).filter(function(m){try{return !!detectarComponentes(m).comps[k]}catch(e){return false}}).reverse();
+ var L=function(a,b){return b?'<div class="vdL"><span>'+a+'</span><b>'+b+'</b></div>':''},m=u&&u.mid&&S.manutencoes[u.mid],quem='',pcs=[];
+ if(m){(m.blocos||[]).some(function(b){if((b.servicos||[]).some(function(x){return vdServ(k,x)})){quem=[b.nome,String(b.titulo||'').toLowerCase()].filter(Boolean).join(', ');return true}});
+  (m.pecas||[]).forEach(function(p){var ds=String(p.desc||'');if(vdServ(k,ds))pcs.push(esc(ds)+(p.loja?', '+esc(p.loja):'')+(Number(p.valor)>0?', R$ '+fmtBRL(p.valor):''))})}
+ var rod=u&&u.km>0&&d.km>=u.km?d.km-u.km:null,ha=u&&u.data?vdHa(u.data):'';
+ var h='<h3>'+(ol?'Óleo do motor':'Correia dentada')+'</h3><p class="sub">'+esc(nomeTela(c))+' '+esc(fmtPlaca(c.placa))+(ol&&c.oleoTipo?', óleo '+esc(c.oleoTipo):'')+'</p>'+
+  (u&&u.indo?'<div class="vdH" style="font-size:24px">Trocando agora</div><div class="vdS">Manutenção aberta, previsão '+dataBR(u.data)+', '+esc(diaSemanaBR(u.data))+'</div>':u&&u.data?'<div class="vdH">'+dataBR(u.data)+'</div><div class="vdS">última troca, '+esc(diaSemanaBR(u.data))+(ha?', '+esc(ha):'')+'</div>':'<div class="vdH" style="font-size:22px;color:var(--tx2)">'+(u?'Troca sem data':'Troca não lançada')+'</div><div class="vdS">Quando lançar uma manutenção com a troca, a data aparece aqui.</div>')+
+  '<div class="vdC">'+L('Km na troca',u&&u.km?_kmU(u):'')+L('Rodou desde a troca',rod!=null?fmtKm(rod)+' km':'')+L('Próxima troca',d.px?fmtKm(d.px)+' km<br><span style="color:'+(d.cor==='#8ED1AA'?'var(--tx2)':d.cor)+';font-weight:550">'+d.ft+'</span>':'sem previsão')+L('Quem trocou',esc(quem))+(pcs.length?L('O que foi usado',pcs.slice(0,4).join('<br>')):'')+'</div>'+
+  (m?'<button class="btn" onclick="verManut(\''+u.mid+'\')">Ver essa manutenção</button>':'')+
+  '<button class="btn sec" onclick="editarProg(\''+pk+'\')">Ajustar a próxima troca</button>';
+ var ant=tr.filter(function(x){return !u||x.id!==u.mid});
+ if(ant.length){var cad=(m?[m]:[]).concat(ant);h+='<div class="vdT">Trocas anteriores</div><div class="vdC">'+ant.slice(0,8).map(function(x){var i=cad.indexOf(x),pr=cad[i-1],o=_odoManut(x),dt=vdDia(x,k),dur=pr&&o>0&&_odoManut(pr)>o?'rodou '+fmtKm(_odoManut(pr)-o)+' km até a seguinte':'';
+   return '<div class="vdR" onclick="verManut(\''+x.id+'\')"><div><b>'+(dt?dataBR(dt):'sem data')+'</b><small>'+[o>0?'com '+fmtKm(o)+' km':'',dur].filter(Boolean).join(', ')+'</small></div><span class="gxCh">›</span></div>'}).join('')+'</div>'+(ant.length>8?'<p class="sub">Mais '+(ant.length-8)+' no Histórico do carro.</p>':'')}
+ h+='<button class="btn sec" onclick="closeSheet(2)">Voltar</button>';openSheet(h,2)};
 function acoes(sb,pk){if(sb.querySelector('.gxAcs'))return;var km=sb.querySelector('.g2kmL');if(!km)return;
  var dock=sb.parentNode&&sb.parentNode.querySelector('.g2dock');var man=dock&&dock.querySelector('.g2dockMain');
  var h='<div class="gxAcs"><button class="w" onclick="kmRapido(\''+pk+'\')"><i>'+gi('km')+'</i>Atualizar km</button><button onclick="'+(man?man.getAttribute('onclick'):'novaManutPara(\''+pk+'\')')+'"><i>'+gi('manut')+'</i>Manutenção</button><button onclick="g2Oficina(\''+pk+'\')"><i>'+gi('ofi')+'</i>Oficina</button><button onclick="fichaMais(\''+pk+'\')"><i>'+gi('dots')+'</i>Mais</button></div>';
