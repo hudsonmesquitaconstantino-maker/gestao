@@ -245,11 +245,24 @@ A.apaga=function(c,riscos){var W=c.width,ct=c2(c,true);riscos.forEach(function(k
  var V=N[0].v,R=[0,1,2].map(function(z){var f=new Float32Array(n);for(i=0;i<n;i++)f[i]=V[i*3+z];var q=Math.max(1,Math.round(r*.18));return borra(borra(f,w,h,q),w,h,q)}),sd=7;
  for(i=0;i<n;i++){if(!al[i])continue;sd=(sd*1103515245+12345)&2147483647;var gr=(sd/2147483647-.5)*5;for(z=0;z<3;z++)d[i*4+z]=d[i*4+z]*(1-al[i])+(R[z][i]+gr)*al[i]}
  ct.putImageData(D,x0,y0)});return c};
-/* Abertura da semana: todos os disponíveis em faixas */
-A.lista=function(l,W){var q=quadro(W||2160),x=q[1],p=A.CORES.azul,n=Math.max(1,l.length);x.fillStyle=AZUL;x.fillRect(0,0,1080,1920);x.drawImage(A['_logo-cor'],52,176,352,97.5);x.fillStyle=OURO;x.textAlign='left';var t=l.length===1?'DISPONÍVEL':'DISPONÍVEIS';x.font=fI(100);var s=97600/x.measureText(t).width;x.font=fI(s);x.fillText(t,48,340+s*.7);
- var y0=Math.round(340+s*.7+36),y1=1604,h=(y1-y0)/n,c=[[OURO,AZUL],[VERDE,BR]];l.forEach(function(i,k){x.fillStyle=c[k%2][0];x.fillRect(0,y0+h*k,1080,h+1)});
- l.forEach(function(i,k){var y=y0+h*k,f=c[k%2][1],e=Math.min(1,h/212);if(i.o){var b=i.o.b,r=(b.y1-b.y0)/(b.x1-b.x0),w=Math.min(h<250?400:h<340?470:540,h*1.04/r);poeCarro(x,i.o,1050-Math.max(w,300)/2,y+h*.93,w,1)}
-  x.fillStyle=f;x.textAlign='left';var a=Math.min(1.25,Math.max(.62,h/212)),tt=cabe(x,i.nome,fI,100*a,i.o?(h<250?570:h<340?500:430):976),st=44*Math.min(1.15,Math.max(.8,a));x.font=fI(tt);var alt=tt*.7+18*a+st*.72,ty=y+(h-alt)/2+tt*.7;x.fillText(i.nome,52,ty);x.font=fN(st);x.fillText(i.sub,52,ty+18*a+st*.72)});
- rodape(x,A.CORES.ouro,'Aluguel para quem vive do volante','Escolha o seu e fale com a gente no WhatsApp');return q[0]};
+/* Todos os parados: no máximo 5 por tela, dividindo por igual (6 = 3+3, 7 = 4+3, 11 = 4+4+3) */
+A.telas=function(l){var n=Math.max(1,Math.ceil(l.length/5)),r=[],i=0;for(var k=0;k<n;k++){var q=Math.ceil((l.length-i)/(n-k));r.push(l.slice(i,i+q));i+=q}return r};
+/* o desenho muda com a quantidade: 1 = carro gigante; 2 = nome de lado a lado com o carro na frente; 3 a 5 = nome à esquerda e carro à direita.
+   Na mesma tela, todo carro tem o mesmo tamanho, todo nome a mesma letra, e cada linha fica centrada na sua faixa */
+A.lista=function(l,W,pg,tot,cor){var q=quadro(W||2160),x=q[1],n=Math.max(1,l.length),um=n===1&&!(tot>1);x.fillStyle=AZUL;x.fillRect(0,0,1080,1920);x.drawImage(A['_logo-cor'],52,176,352,97.5);
+ if(tot>1){var tg=pg+' DE '+tot;x.font=fI(70);var tw=x.measureText(tg).width+52;x.fillStyle=OURO;x.fillRect(1028-tw,178,tw,94);x.fillStyle=AZUL;x.textAlign='left';x.fillText(tg,1028-tw+24,249)}
+ x.fillStyle=OURO;x.textAlign='left';var t=um?'DISPONÍVEL':'DISPONÍVEIS';x.font=fI(100);var s=97600/x.measureText(t).width;x.font=fI(s);x.fillText(t,48,340+s*.7);
+ var y0=Math.round(340+s*.7+36),y1=1604,h=(y1-y0)/n,c=[[OURO,AZUL],[VERDE,BR]],ini=cor||0;l.forEach(function(i,k){x.fillStyle=c[(k+ini)%2][0];x.fillRect(0,y0+h*k,1080,h+1)});
+ var junto=function(lim,mx){var m=mx;l.forEach(function(i){x.font=fI(100);m=Math.min(m,lim*100/x.measureText(i.modelo).width)});return m},alt=function(o,w){return w*(o.b.y1-o.b.y0)/(o.b.x1-o.b.x0)},bx=1e9,by=0;
+ l.forEach(function(i){if(i.o)by=Math.max(by,alt(i.o,1))});by=by||.56;
+ if(n<=2){var g=n===1,w=g?980:640,z=junto(976,g?360:226),cap=z*.7,te=n===1?56:34,topoN=te;if(w*by>h-te-cap*.72-(g?190:22))w=(h-te-cap*.72-(g?190:22))/by;
+  l.forEach(function(i,k){var y=y0+h*k,f=c[(k+ini)%2][1],b=y+h-(g?196:30),yn=y+topoN+cap;x.fillStyle=f;x.textAlign='left';x.font=fI(z);x.fillText(i.modelo,48,yn);
+   if(i.o)poeCarro(x,i.o,g?540:1080-34-w/2,b,w,1);x.fillStyle=f;x.textAlign='left';
+   if(g){x.font=fI(116);x.fillText(i.ano,52,y+h-58);var aw=x.measureText(i.ano).width;x.fillRect(52+aw+34,y+h-58-88,4,96);x.font=fI(cabe(x,i.motor,fI,72,900-aw));x.fillText(i.motor,52+aw+72,y+h-92);x.font=fN(44);x.fillText(i.cor,52+aw+72,y+h-46)}
+   else{var lm=i.o?1080-34-w-52-10:976,ls=[[i.ano,fI,104]].concat([[i.motor,fN,46],[i.cor,fN,46]].filter(function(v){return v[0]})),yb=y+h-46;for(var m=ls.length-1;m>=0;m--){var v=ls[m],tt=cabe(x,v[0],v[1],v[2],lm);x.font=v[1](tt);x.fillText(v[0],52,yb);yb-=m===1?66:56}}})}
+ else{w=n===3?512:n===4?424:372;w=Math.min(w,(h-(n===3?44:26))/by);var col=1080-34-w-52-26;z=junto(col,n===3?128:n===4?106:92);var st=n===3?46:n===4?42:38,ga=n===3?24:20;
+  l.forEach(function(i,k){var y=y0+h*k+h/2,f=c[(k+ini)%2][1];if(i.o){var a=alt(i.o,w);poeCarro(x,i.o,1080-34-w/2,y+a/2-3,w,1)}x.fillStyle=f;x.textAlign='left';var a1=z*.7,a2=st*.72,tt=a1+ga+a2,b1=y-tt/2+a1;x.font=fI(z);x.fillText(i.modelo,50,b1);
+   var d=[i.ano,i.motor,i.cor].filter(Boolean).join(', ');x.font=fN(cabe(x,d,fN,st,col));x.fillText(d,52,b1+ga+a2)})}
+ rodape(x,A.CORES.ouro,'Aluguel para motorista de app',(um?'F':'Escolha o seu e f')+'ale com a gente no WhatsApp');return q[0]};
 A.blob=function(c,tipo,q){return new Promise(function(s){c.toBlob(s,tipo||'image/png',q)})};
 })(window);
