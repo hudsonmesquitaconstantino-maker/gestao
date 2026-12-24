@@ -1,4 +1,4 @@
-/* gestao — Service Worker v161
+/* gestao — Service Worker v162
    Abre SEMPRE da cópia guardada no aparelho (na hora, com ou sem internet) e, por trás, pergunta ao site se mudou.
    A pergunta é só o cabeçalho (ETag, ~1 KB); o app inteiro só é baixado quando existe versão nova.
    Quem troca a tela para a versão nova é a página (checkUpdate), quando não há nada sendo digitado. */

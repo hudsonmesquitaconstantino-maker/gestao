@@ -56,19 +56,19 @@ const COR=[['ouro','#F2A900','Amarelo'],['verde','#007F80','Verde'],['azul','#14
 
 export function abre({raiz,S,pk,F,sai}){
  raiz.innerHTML='<style>'+CSS+'</style><div id="rolo"><header><button class="rd" id="sai" aria-label="Fechar">'+I.x+'</button><div id="cab"></div></header><main id="c"></main></div><div id="z"></div><div id="av" role="status" hidden></div>';
- const $=s=>raiz.querySelector(s),C=$('#c'),Z=$('#z');let A=null,vivo=true,modo=pk?'um':'um',aba='fora',R=null,arqs=null,tmp=0,vez=0,ocioso=0,marc=null;
+ const $=s=>raiz.querySelector(s),C=$('#c'),Z=$('#z');let A=null,vivo=true,modo=pk?'um':'um',aba='fora',R=null,arqs=null,tmp=0,vez=0,marc=null;
  const nome=k=>{const c=S.carros[k];return c?F.nomeTela(c):''},plk=k=>F.fmtPlaca((S.carros[k]||{}).placa||k),livre=k=>{const c=S.carros[k];return c&&c.status==='parado'&&!c.oficinaDesde&&!F.emp(c)};
  const chaves=()=>Object.keys(S.carros).filter(k=>{const c=S.carros[k];return c&&c.status!=='pessoal'}).sort((a,b)=>(livre(b)-livre(a))||nome(a).localeCompare(nome(b)));
- $('#sai').onclick=()=>{vivo=false;clearTimeout(tmp);clearTimeout(ocioso);if(A)A.fecharIA();sai()};
+ $('#sai').onclick=()=>{vivo=false;clearTimeout(tmp);vida(0);if(A)A.fecharIA();sai()};
  let avT=0;const aviso=t=>{const a=$('#av');a.textContent=t;a.hidden=false;clearTimeout(avT);avT=setTimeout(()=>{a.hidden=true},5200)};
  const erro=e=>{try{console.error(e)}catch(_){}aviso(String(e&&e.message||e))};
  function novo(k){return{pk:k||'',o:null,tras:null,painel:null,foco:null,cor:'',at:0}}
  function sorteiaCor(k){const c=S.carros[k]||{};if(/azul/i.test(c.cor||''))return'ouro';if(/verde/i.test(c.cor||''))return'ouro';const l=chaves();return COR[Math.max(0,l.indexOf(k))%3][0]}
  /* ---- guardar e reabrir: foto original + contorno, sem perder nada ---- */
  async function guardaCarro(o,arq){const A=await motor(),c=A.cv(o.foto.width,o.foto.height),x=A.c2(c),d=x.createImageData(c.width,c.height);for(let i=0;i<o.m.length;i++){d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=o.m[i];d.data[i*4+3]=255}x.putImageData(d,0,0);
-  return{arq:await bytes(arq),m:await bytes(await A.blob(c)),R:o.R,k:o.k,q:o.q,semPlaca:!!o.semPlaca,pronto:!!o.pronto,mexeu:o.mexeu||0,w:c.width,h:c.height}}
- async function abreCarro(g){const A=await motor(),img=A.normal(await A.abre(volta(g.arq))),o={R:g.R,k:g.k,q:g.q,semPlaca:g.semPlaca,pronto:g.pronto,mexeu:g.mexeu,nitido:1/g.k};o.foto=A.pedaco(img,g.R[0],g.R[1],g.R[2]-g.R[0],g.R[3]-g.R[1],g.w,g.h);
-  const mi=await A.abre(volta(g.m)),c=A.cv(g.w,g.h),x=A.c2(c,true);x.drawImage(mi,0,0);const d=x.getImageData(0,0,g.w,g.h).data;o.m=new Uint8Array(g.w*g.h);for(let i=0;i<o.m.length;i++)o.m[i]=d[i*4];img.width=img.height=1;A.acaba(o);return o}
+  return{v:2,arq:await bytes(arq),m:await bytes(await A.blob(c)),R:o.R,k:o.k,q:o.q,semPlaca:!!o.semPlaca,pronto:!!o.pronto,mexeu:o.mexeu||0,w:c.width,h:c.height}}
+ async function abreCarro(g){if(g.v!==2)throw new Error('antigo');const A=await motor(),arq=volta(g.arq),o={R:g.R,k:g.k,q:g.q,semPlaca:g.semPlaca,pronto:g.pronto,mexeu:g.mexeu,nitido:1/g.k,arq};o.foto=await A.revela(arq,o);const w=o.foto.width,h=o.foto.height,
+  mi=await A.abre(volta(g.m)),c=A.cv(w,h),x=A.c2(c,true);x.drawImage(mi,0,0,w,h);const d=x.getImageData(0,0,w,h).data;o.m=new Uint8Array(w*h);for(let i=0;i<o.m.length;i++)o.m[i]=d[i*4];c.width=c.height=1;A.acaba(o);return o}
  async function mini(o){const k=Math.min(1,900/(o.b.x1-o.b.x0)),w=(o.b.x1-o.b.x0)*k,h=(o.b.y1-o.b.y0)*k,c=A.cv(w+8,h+8);A.c2(c).drawImage(o.c,o.b.x0,o.b.y0,o.b.x1-o.b.x0,o.b.y1-o.b.y0,4,4,w,h);return{f:await bytes(await A.blob(c)),b:{x0:4,y0:4,x1:4+w,y1:4+h},fundo:o.fundo.map(p=>[4+(p[0]-o.b.x0)*k,4+(p[1]-o.b.y0)*k])}}
  let fila=Promise.resolve();function salvaTudo(){const r=R;return fila=fila.then(()=>grava(r))}
  async function grava(r){if(!r||!r.pk||!r.o)return;try{const g={cor:r.cor,at:Date.now(),foco:r.foco,dest:r.dest||'',fora:await guardaCarro(r.o,r.o.arq),mini:await mini(r.o)};if(r.tras)g.tras=await guardaCarro(r.tras,r.tras.arq);if(r.painel)g.painel=await bytes(r.painel.arq);await idb('put',r.pk,g);MINI[r.pk]=null}catch(e){try{console.error(e)}catch(_){}aviso('Não coube guardar a foto no aparelho, mas dá para salvar o anúncio normalmente.')}}
@@ -77,7 +77,7 @@ export function abre({raiz,S,pk,F,sai}){
  function seg(){return '<div class="seg" role="group"><button data-m="um" aria-pressed="'+(modo==='um')+'">Um carro</button><button data-m="todos" aria-pressed="'+(modo==='todos')+'">Todos os parados</button></div>'}
  function ligaSeg(){C.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{if(modo===b.dataset.m||(R&&R.fazendo))return;modo=b.dataset.m;desenha()})}
  function pe(t){return '<div class="pe"><button class="pri" id="salva" disabled>'+t+'</button></div>'}
- function arq(id,t,cls){return '<label class="b '+(cls||'')+'">'+t+'<input type="file" accept="image/*" id="'+id+'" aria-label="'+esc(String(t).replace(/<[^>]*>/g,''))+'"></label>'}
+ function arq(id,t,cls){return '<label class="b '+(cls||'')+'">'+t+'<input type="file"'+(id==='f1'?' multiple':'')+' accept="image/*" id="'+id+'" aria-label="'+esc(String(t).replace(/<[^>]*>/g,''))+'"></label>'}
  function desenha(){if(!vivo)return;arqs=null;vez++;clearTimeout(tmp);modo==='um'?um():todos()}
  function cab(k){const c=k&&S.carros[k];$('#cab').innerHTML=c?'<button class="nm" id="qual"><span><b>'+esc(nome(k))+'</b><small>'+esc(plk(k))+'</small></span>'+I.se+'</button>':'<b>Anúncio</b><small>As fotos ficam só neste iPhone</small>'}
  function um(){const c=R&&S.carros[R.pk],r=R,ok=!!(r&&r.o&&!r.fazendo&&c);cab(ok?r.pk:'');let h=seg();
@@ -85,20 +85,20 @@ export function abre({raiz,S,pk,F,sai}){
   if(r&&r.o&&!r.fazendo)h+='<div class="seg" role="group"><button data-a="fora" aria-pressed="'+(aba==='fora')+'">Por fora</button><button data-a="dentro" aria-pressed="'+(aba==='dentro')+'">Por dentro</button></div>';
   const falta=aba==='dentro'&&r&&r.o&&!r.fazendo&&!r.painel;
   h+='<div class="tela'+(r&&r.o&&!r.fazendo?' cp':'')+(aba==='dentro'&&r&&r.painel?' pan':'')+'"><canvas id="v" width="720" height="1280"></canvas>'+
-   (r&&r.fazendo?'<div class="faz"><b id="et">Abrindo a foto</b><small id="et2"></small><i id="ba"></i></div>':!r||!r.o?'<div class="vaz">'+I.car+'<p>Nesta posição: frente na diagonal, apontada para a esquerda, com o carro inteiro</p>'+arq('f1','Escolher foto')+'</div>':falta?'<div class="vaz"><p>Foto do painel, de preferência em pé e com o interior limpo</p>'+arq('f2','Escolher foto do painel')+'</div>':'')+'</div>';
+   (r&&r.fazendo?'<div class="faz"><b id="et">Abrindo a foto</b><small id="et2"></small><i id="ba"></i></div>':!r||!r.o?'<div class="vaz">'+I.car+'<p>Escolha a frente, a traseira e o painel de uma vez. Só a frente também serve.</p>'+arq('f1','Escolher fotos')+'</div>':falta?'<div class="vaz"><p>Foto do painel, de preferência em pé e com o interior limpo</p>'+arq('f2','Escolher foto do painel')+'</div>':'')+'</div>';
   if(r&&r.o&&!r.fazendo){
    if(!falta)h+='<div class="cores" role="group" aria-label="Cor do fundo">'+COR.map(x=>'<button data-c="'+x[0]+'" aria-label="'+x[2]+'" aria-pressed="'+(r.cor===x[0])+'"><i style="--c:'+x[1]+'"></i></button>').join('')+'</div>';
    if(aba==='fora')h+='<div class="fer">'+arq('f1',I.foto+'Trocar foto')+'<button id="pl">'+I.placa+'Placa</button><button id="bo">'+I.borr+'Limpar</button><button id="tx">'+I.txt+'Textos</button></div>';
-   else if(!falta)h+='<div class="fer tres">'+arq('f2',I.foto+'Painel')+arq('f3',I.foto+(r.tras?'Trocar traseira':'Pôr traseira'))+(r.tras?'<button id="pl">'+I.placa+'Placa</button>':'<button id="tx">'+I.txt+'Textos</button>')+'</div><p class="av">Arraste a imagem para cima ou para baixo para enquadrar o painel.</p>';
+   else if(!falta)h+='<div class="fer'+(r.tras?'':' tres')+'">'+arq('f2',I.foto+'Painel')+arq('f3',I.foto+(r.tras?'Traseira':'Pôr traseira'))+(r.tras?'<button id="iv">'+I.vol+'Inverter</button><button id="pl">'+I.placa+'Placa</button>':'<button id="tx">'+I.txt+'Textos</button>')+'</div><p class="av">Arraste a imagem para cima ou para baixo para enquadrar o painel.</p>';
    if(c&&!livre(r.pk))h+='<p class="av am">No Gestão este carro não está livre agora'+(c.oficinaDesde?': está na oficina.':c.motorista?': está com motorista.':'.')+'</p>';
    if(!c)h+='<p class="av am">Escolha o carro para o nome e o motor entrarem no anúncio.</p>';
    if(aba==='fora'&&r.o.nitido<.8)h+='<p class="av am">Esta foto chegou reduzida. Para a nitidez máxima, escolha a original da galeria.</p>';
    if(aba==='fora'&&!r.o.q&&!r.o.semPlaca)h+='<p class="av am">Não achei a placa nesta foto. Se ela aparece, toque em Placa e marque os cantos.</p>'}
   C.innerHTML=h+(r&&r.o&&!r.fazendo?pe('Preparando em 4K…'):'');ligaSeg();
   $('#qual').onclick=escolhe;C.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{aba=b.dataset.a;desenha()});C.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{r.cor=b.dataset.c;C.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b));pinta();guardaLogo()});
-  [['f1',novaFora],['f2',novoPainel],['f3',novaTras]].forEach(p=>C.querySelectorAll('#'+p[0]).forEach(i=>i.onchange=()=>{const f=i.files&&i.files[0];i.value='';if(f)p[1](f)}));
-  if($('#pl'))$('#pl').onclick=()=>editor('placa',aba==='fora'?r.o:r.tras);if($('#bo'))$('#bo').onclick=()=>editor('borda',r.o);if($('#tx'))$('#tx').onclick=mudaTxt;if($('#salva'))$('#salva').onclick=salvar;
-  if(r&&r.previa){const v=$('#v'),x=v.getContext('2d'),i=r.previa,k=Math.max(720/i.naturalWidth,1280/i.naturalHeight),w=i.naturalWidth*k,h2=i.naturalHeight*k;x.drawImage(i,(720-w)/2,(1280-h2)/2,w,h2)}
+  [['f1',novas],['f2',novoPainel],['f3',novaTras]].forEach(p=>C.querySelectorAll('#'+p[0]).forEach(i=>i.onchange=()=>{const f=[...(i.files||[])];i.value='';if(f.length)p[1](p[0]==='f1'?f:f[0])}));
+  if($('#pl'))$('#pl').onclick=()=>editor('placa',aba==='fora'?r.o:r.tras);if($('#bo'))$('#bo').onclick=()=>editor('borda',r.o);if($('#tx'))$('#tx').onclick=mudaTxt;if($('#iv'))$('#iv').onclick=()=>{const a=r.o;r.o=r.tras;r.tras=a;aba='fora';desenha();guardaLogo()};if($('#salva'))$('#salva').onclick=salvar;
+  if(r&&r.previa)$('#v').getContext('2d').drawImage(r.previa,0,0);
   if(r&&r.o&&!r.fazendo&&!falta){pinta();if(aba==='dentro')arrasta();else $('#v').onclick=grande}}
  function grande(){Z.innerHTML='<button class="gd" aria-label="Fechar a prévia"></button>';const b=Z.firstChild,c=arte(1080);b.appendChild(c);b.onclick=()=>{Z.innerHTML=''}}
  function info(){const c=S.carros[R.pk],d=c?dados(c,F):{linha:'',grande:'CARRO',ano:'',curto:'',motor:'',frases:[textos().f1,textos().f2],chama:textos().ch};if(R.dest)d.chama2=R.dest;return d}
@@ -113,18 +113,30 @@ export function abre({raiz,S,pk,F,sai}){
   arqs.forEach((f,i)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)},i*400))}
  let gl=0;function guardaLogo(){clearTimeout(gl);gl=setTimeout(salvaTudo,900)}
  /* ---- foto nova ---- */
- const PASSO={carro:['Recortando o carro','18%'],placa:['Lendo a placa','52%'],borda:['Acertando a borda','64%']};
- async function trata(f,quem){A=await motor();await A.fontes();const img=await A.abre(f);R.fazendo=1;R.previa=img;desenha();clearTimeout(ocioso);await new Promise(s=>setTimeout(s,60));
+ const PASSO={placa:['Lendo a placa','12%'],carro:['Achando o carro','35%'],perto:['Recortando o carro','60%'],borda:['Acertando a borda','90%']};
+ /* se o iPhone derrubar o app no meio, na volta a tela sabe e oferece o caminho leve */
+ const vida=v=>{try{v?localStorage.setItem('gcAnVida',JSON.stringify({t:Date.now(),pk:R&&R.pk||''})):localStorage.removeItem('gcAnVida')}catch(e){}};
+ const respira=()=>new Promise(s=>setTimeout(s,50));
+ function mostra(p){const c=document.createElement('canvas');c.width=720;c.height=1280;const k=Math.max(720/p.width,1280/p.height),w=p.width*k,h=p.height*k;c.getContext('2d').drawImage(p,(720-w)/2,(1280-h)/2,w,h);R.previa=c;const v=$('#v');if(v)v.getContext('2d').drawImage(c,0,0)}
+ async function trata(f,pls,rot,quem){const p=await A.pequena(f);mostra(p);await respira();
   A.aoBaixar=m=>{const e=$('#et2');if(e&&m.tot>2e6)e.textContent='Baixando o leitor, só na primeira vez: '+Math.round(m.q/1048576)+' de '+Math.round(m.tot/1048576)+' MB'};
-  try{const o=await A.recorta(img,p=>{const e=$('#et');if(e&&PASSO[p]){e.textContent=PASSO[p][0];$('#et2').textContent='';$('#ba').style.setProperty('--p',PASSO[p][1])}},t=>{if(quem)quem(t);const e=$('#et2');if(e&&t)e.textContent='Placa '+F.fmtPlaca(t)});o.arq=f;return o}
-  finally{R.fazendo=0;R.previa=null;ocioso=setTimeout(()=>{if(A)A.fecharIA()},45000)}}
- async function novaFora(f){if(!R)R=novo('');const r=R,antes=r.pk;aba='fora';let lida='';try{const o=await trata(f,t=>{lida=achaPlaca(t,Object.keys(S.carros));if(lida&&!r.pk){r.pk=lida;const q=$('#qual span');if(q)q.innerHTML='<b>'+esc(nome(lida))+'</b><small>'+esc(plk(lida))+'</small>'}});if(!vivo)return;
-   if(antes&&lida&&lida!==antes){const outro=await pergunta('A placa da foto é de outro carro','A foto é do '+nome(lida)+', '+plk(lida)+'. Você tinha escolhido o '+nome(antes)+', '+plk(antes)+'.','Usar o '+nome(lida),'Manter o '+nome(antes));if(outro){R=novo(lida);const g=await idb('get',lida).catch(()=>null);if(g){R.cor=g.cor}}}
-   R.o=o;R.cor=R.cor||sorteiaCor(R.pk);desenha();if(!R.pk)escolhe();else salvaTudo()}catch(e){if(vivo){desenha();erro(e)}}}
- async function novaTras(f){const r=R;try{const o=await trata(f);if(!vivo)return;r.tras=o;desenha();salvaTudo()}catch(e){if(vivo){desenha();erro(e)}}}
- async function novoPainel(f){try{A=await motor();await A.fontes();const i=A.normal(await A.abre(f));i.arq=f;R.painel=i;R.foco=null;desenha();guardaLogo()}catch(e){erro(e)}}
+  const o=await A.recorta(f,x=>{const e=$('#et');if(e&&PASSO[x]){e.textContent=PASSO[x][0]+(rot||'');$('#et2').textContent='';$('#ba').style.setProperty('--p',PASSO[x][1])}},t=>{if(quem)quem(t);const e=$('#et2');if(e&&t)e.textContent='Placa '+F.fmtPlaca(t)},p,pls);o.arq=f;return o}
+ async function trabalha(fn){A=await motor();await A.fontes();R.fazendo=1;R.previa=null;vida(1);desenha();await respira();try{await fn();return true}catch(e){if(vivo)erro(e);return false}finally{vida(0);R.fazendo=0;R.previa=null;A.fecharIA()}}
+ /* frente, traseira e painel: sem placa é o painel; com lanterna vermelha em volta da placa é a traseira */
+ async function separa(fs){const l=[];for(const f of fs.slice(0,3)){const p=await A.pequena(f),pls=await A.lerPlacas(p),pl=pls.filter(q=>q.txt.length>4)[0];f.pls=pls;mostra(p);l.push({f,pl,luz:pl?A.lanterna(p,pl.cx):0});p.width=p.height=1;await respira()}A.fecharIA();
+  const c=l.filter(x=>x.pl),s=l.filter(x=>!x.pl),r={};if(c.length>=2){c.sort((a,b)=>a.luz-b.luz);r.frente=c[0].f;r.tras=c[c.length-1].f;if(c[2])r.painel=c[1].f}else if(c.length)r.frente=c[0].f;
+  s.forEach(x=>{if(!r.painel&&(r.frente||s.length===1&&l.length>1))r.painel=x.f;else if(!r.frente)r.frente=x.f;else if(!r.tras)r.tras=x.f;else if(!r.painel)r.painel=x.f});return r}
+ async function novas(fs){if(!R)R=novo('');const r=R,antes=r.pk;aba='fora';let lida='';
+  const ok=await trabalha(async()=>{let q={frente:fs[0]};if(fs.length>1){const e=$('#et');if(e)e.textContent='Vendo o que é cada foto';q=await separa(fs)}const n=(q.frente?1:0)+(q.tras?1:0);
+   const o=await trata(q.frente,q.frente.pls,n>1?', 1 de 2':'',t=>{lida=achaPlaca(t,Object.keys(S.carros));if(lida&&!r.pk){r.pk=lida;const h=$('#qual span');if(h)h.innerHTML='<b>'+esc(nome(lida))+'</b><small>'+esc(plk(lida))+'</small>'}});if(!vivo)return;r.o=o;
+   if(q.tras){await respira();r.tras=await trata(q.tras,q.tras.pls,', 2 de 2')}if(q.painel&&vivo)r.painel=await lePainel(q.painel)});
+  if(!vivo)return;if(ok&&antes&&lida&&lida!==antes&&await pergunta('A placa da foto é de outro carro','A foto é do '+nome(lida)+', '+plk(lida)+'. Você tinha escolhido o '+nome(antes)+', '+plk(antes)+'.','Usar o '+nome(lida),'Manter o '+nome(antes)))r.pk=lida;
+  r.cor=r.cor||(r.pk?sorteiaCor(r.pk):'ouro');desenha();if(r.o){if(!r.pk)escolhe();else salvaTudo()}}
+ async function novaTras(f){const r=R;await trabalha(async()=>{r.tras=await trata(f)});if(vivo){desenha();salvaTudo()}}
+ async function lePainel(f){const i=A.normal(await A.abre(f));i.arq=f;return i}
+ async function novoPainel(f){try{A=await motor();await A.fontes();R.painel=await lePainel(f);R.foco=null;desenha();guardaLogo()}catch(e){erro(e)}}
  function arrasta(){const v=$('#v');if(!v)return;let y0=null,f0=0;v.onpointerdown=e=>{y0=e.clientY;f0=R.foco==null?.66:R.foco;v.setPointerCapture(e.pointerId)};v.onpointermove=e=>{if(y0==null)return;const i=R.painel,hd=v.getBoundingClientRect().width/i.naturalWidth*i.naturalHeight;R.foco=Math.min(.95,Math.max(.05,f0-(e.clientY-y0)/hd));poe(arte(720))};v.onpointerup=v.onpointercancel=()=>{if(y0==null)return;y0=null;prepara();guardaLogo()}}
- async function carrega(k){R=novo(k);aba='fora';modo='um';let g=null;try{A=await motor();await A.fontes();g=await idb('get',k)}catch(e){if(!A){desenha();erro(e);return}}R.cor=(g&&g.cor)||sorteiaCor(k);if(g&&g.fora){try{R.o=await abreCarro(g.fora);R.o.arq=volta(g.fora.arq);R.foco=g.foco;R.dest=g.dest;if(g.tras){R.tras=await abreCarro(g.tras);R.tras.arq=volta(g.tras.arq)}if(g.painel){const f=volta(g.painel);R.painel=A.normal(await A.abre(f));R.painel.arq=f}}catch(e){R.o=null}}if(vivo)desenha()}
+ async function carrega(k){R=novo(k);aba='fora';modo='um';let g=null;try{A=await motor();await A.fontes();g=await idb('get',k)}catch(e){if(!A){desenha();erro(e);return}}R.cor=(g&&g.cor)||sorteiaCor(k);if(g&&g.fora){try{R.o=await abreCarro(g.fora);R.foco=g.foco;R.dest=g.dest;if(g.tras)R.tras=await abreCarro(g.tras);if(g.painel){R.painel=await lePainel(volta(g.painel))}}catch(e){R.o=null}}if(vivo)desenha()}
  /* ---- janelas ---- */
  function jan(h){Z.innerHTML='<div class="jan"><div role="dialog" aria-modal="true">'+h+'</div></div>';const j=Z.firstChild;j.onclick=e=>{if(e.target===j&&!j.preso)j.fecha?j.fecha():Z.innerHTML=''};return j}
  function pergunta(t,p,sim,nao){return new Promise(s=>{const j=jan('<h2>'+esc(t)+'</h2><p class="av" style="margin:0">'+esc(p)+'</p><button class="pri" id="s1">'+esc(sim)+'</button><button class="pri" id="s2" style="background:rgba(255,255,255,.12);color:#fff;margin-top:10px">'+esc(nao)+'</button>');j.preso=1;$('#s1').onclick=()=>{Z.innerHTML='';s(true)};$('#s2').onclick=()=>{Z.innerHTML='';s(false)}})}
@@ -156,5 +168,6 @@ export function abre({raiz,S,pk,F,sai}){
    $('#ll').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const k=b.dataset.t;marc[k]=marc[k]?0:1;linhas();ver()});$('#ll').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>carrega(b.dataset.f))}
   function ver(){const l=LS();if(!l.length){const v=$('#v');v.getContext('2d').clearRect(0,0,v.width,v.height);vez++;arqs=null;$('#salva').disabled=true;$('#salva').textContent='Marque pelo menos um carro';return}poe(A.lista(l,720));prepara()}
   linhas();ver()}
+ let caiu=null;try{caiu=JSON.parse(localStorage.getItem('gcAnVida')||'null')}catch(e){}vida(0);if(caiu&&Date.now()-caiu.t<9e5)jan('<h2>O iPhone fechou o app no meio</h2><p class="av" style="margin:0">Faltou memória para recortar. Dá para usar o recorte do próprio iPhone, que é leve:</p><p class="av">1. Na galeria, abra a foto e segure o dedo em cima do carro.<br>2. Toque em Compartilhar e em Salvar Imagem.<br>3. Aqui, escolha essa imagem recortada.</p><button class="pri" id="cx">Entendi</button>'),$('#cx').onclick=()=>{Z.innerHTML=''};
  if(pk)carrega(pk);else{desenha();motor().then(a=>{A=a;return a.fontes()}).catch(erro)}
  return{get R(){return R},ocupado:()=>!!(R&&R.fazendo)}}

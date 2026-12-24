@@ -15,8 +15,8 @@ A.cv=cv;A.c2=c2;
 function im(src){return new Promise(function(s,f){var i=new Image();i.onload=function(){s(i)};i.onerror=function(){f(new Error('Não consegui abrir essa foto'))};i.src=src})}
 A.abre=function(b){if(b instanceof HTMLImageElement)return Promise.resolve(b);var u=typeof b==='string'?b:URL.createObjectURL(b);return im(u)};
 /* a foto em pé, já girada. O Safari recorta o lugar errado quando pega um pedaço direto da foto deitada do iPhone,
-   então primeiro ela vai inteira para uma tela própria (limite do iPhone: 16 milhões de pontos, bem acima do que o 4K usa) */
-A.normal=function(i){if(i.getContext)return i;var w=i.naturalWidth,h=i.naturalHeight,s=Math.min(1,Math.sqrt(16.6e6/(w*h))),c=cv(w*s,h*s);c2(c).drawImage(i,0,0,c.width,c.height);c.naturalWidth=c.width;c.naturalHeight=c.height;c.arq=i.arq;return c};
+   então primeiro ela vai inteira para uma tela própria (6 milhões de pontos bastam para o painel em 4K e poupam memória) */
+A.normal=function(i,mx){if(i.getContext)return i;var w=i.naturalWidth,h=i.naturalHeight,s=Math.min(1,Math.sqrt((mx||6.4e6)/(w*h))),c=cv(w*s,h*s);c2(c).drawImage(i,0,0,c.width,c.height);c.naturalWidth=c.width;c.naturalHeight=c.height;c.arq=i.arq;return c};
 /* pedaço da foto, reduzido em etapas para não perder nitidez */
 function pedaco(img,sx,sy,sw,sh,w,h){w=Math.max(1,Math.round(w));h=Math.max(1,Math.round(h));var c=cv(w,h),x=c2(c,true);
  if(sw/w<=2&&sh/h<=2){x.drawImage(img,sx,sy,sw,sh,0,0,w,h);return c}
@@ -99,26 +99,38 @@ A.cobre=cobre;
 var LARG=2092; /* largura do carro no story 4K */
 A.fontes=function(){if(A._f)return A._f;var l=[["GC Condensada",'bc700.woff2',{weight:'700'}],["GC Condensada",'bc800i.woff2',{weight:'800',style:'italic'}]].map(function(f){var k=new FontFace(f[0],'url('+BASE+f[1]+')',f[2]);return k.load().then(function(x){document.fonts.add(x)})});
  l.push.apply(l,['logo-azul','logo-cor','logo-branca'].map(function(n){return im(BASE+n+'.png').then(function(i){A['_'+n]=i})}));return A._f=Promise.all(l)};
-A.lerPlacas=async function(img,r){img=A.normal(img);r=r||[0,0,img.naturalWidth,img.naturalHeight];var sw=r[2]-r[0],sh=r[3]-r[1],k=512/Math.max(sw,sh),p=pedaco(img,r[0],r[1],sw,sh,sw*k,sh*k),c=cv(512,512),x=c2(c,true),ox=(512-p.width)/2|0,oy=(512-p.height)/2|0;x.fillStyle='rgb(114,114,114)';x.fillRect(0,0,512,512);x.drawImage(p,ox,oy);
+A.lerPlacas=async function(img,r){r=r||[0,0,img.naturalWidth,img.naturalHeight];var sw=r[2]-r[0],sh=r[3]-r[1],k=512/Math.max(sw,sh),p=pedaco(img,r[0],r[1],sw,sh,sw*k,sh*k),c=cv(512,512),x=c2(c,true),ox=(512-p.width)/2|0,oy=(512-p.height)/2|0;x.fillStyle='rgb(114,114,114)';x.fillRect(0,0,512,512);x.drawImage(p,ox,oy);
  var d=x.getImageData(0,0,512,512).data,o=await ia('placa',{px:d},[d.buffer]);o=o.filter(function(b){return b[4]>.3}).map(function(b){return{cx:[r[0]+(b[0]-ox)/k,r[1]+(b[1]-oy)/k,r[0]+(b[2]-ox)/k,r[1]+(b[3]-oy)/k],conf:b[4]}});
  for(var i=0;i<o.length;i++){var q=o[i].cx,mx=(q[2]-q[0])*.02,my=(q[3]-q[1])*.02,l=pedaco(img,q[0]-mx,q[1]-my,q[2]-q[0]+2*mx,q[3]-q[1]+2*my,128,64),e=c2(l,true).getImageData(0,0,128,64).data;o[i].txt=await ia('letras',{px:e},[e.buffer])}
  return o.sort(function(a,b){return b.conf*(b.cx[2]-b.cx[0])-a.conf*(a.cx[2]-a.cx[0])})};
-async function masc(img,r){var c=pedaco(img,r[0],r[1],r[2]-r[0],r[3]-r[1],1024,1024),d=c2(c,true).getImageData(0,0,1024,1024).data;return limpa(await ia('recorte',{px:d},[d.buffer]),1024,1024)}
+/* o leitor olha 512×512; três olhares (foto toda, carro de perto e carro de perto espelhado) dão um contorno melhor que um só */
+var Q=512;
+async function olha(p,r,esp){var c=pedaco(p,r[0],r[1],r[2]-r[0],r[3]-r[1],Q,Q);if(esp){var e=cv(Q,Q),x=c2(e,true);x.translate(Q,0);x.scale(-1,1);x.drawImage(c,0,0);c=e}var d=c2(c,true).getImageData(0,0,Q,Q).data;return ia('recorte',{px:d},[d.buffer])}
+/* soma a máscara m (que cobre r) numa grade w×h que cobre R */
+function junta(ac,m,r,R,w,h,esp){var sx=(R[2]-R[0])/w,sy=(R[3]-R[1])/h,kx=Q/(r[2]-r[0]),ky=Q/(r[3]-r[1]);for(var y=0;y<h;y++){var v=(R[1]+(y+.5)*sy-r[1])*ky-.5;if(v<-.5||v>Q-.5)continue;v=Math.min(Q-1,Math.max(0,v));var y0=v|0,y1=Math.min(Q-1,y0+1),fy=v-y0;for(var x=0;x<w;x++){var u=(R[0]+(x+.5)*sx-r[0])*kx-.5;if(u<-.5||u>Q-.5)continue;u=Math.min(Q-1,Math.max(0,u));if(esp)u=Q-1-u;var x0=u|0,x1=Math.min(Q-1,x0+1),fx=u-x0;
+   ac[y*w+x]+=(m[y0*Q+x0]*(1-fx)+m[y0*Q+x1]*fx)*(1-fy)+(m[y1*Q+x0]*(1-fx)+m[y1*Q+x1]*fx)*fy}}}
+/* a foto original entra só no fim, já no tamanho e no lugar certos */
+A.revela=async function(f,o){var i=await A.abre(f),c=cv((o.R[2]-o.R[0])*o.k,(o.R[3]-o.R[1])*o.k);c2(c,true).drawImage(i,-o.R[0]*o.k,-o.R[1]*o.k,i.naturalWidth*o.k,i.naturalHeight*o.k);if(typeof f!=='string'){URL.revokeObjectURL(i.src);i.src=''}return c};
+/* versão pequena para os leitores: 3 milhões de pontos */
+A.pequena=async function(f){var i=await A.abre(f),c=A.normal(i,3.1e6);c.W=i.naturalWidth;c.H=i.naturalHeight;if(typeof f!=='string'){URL.revokeObjectURL(i.src);i.src=''}return c};
 /* devolve o carro solto do fundo, no tamanho do 4K, com a borda pronta */
-A.recorta=async function(img,passo,achou){passo=passo||function(){};img=A.normal(img);var w=img.naturalWidth,h=img.naturalHeight,t=[];
- var m=cv(64,64),mx=c2(m,true);mx.drawImage(img,0,0,64,64);var a=mx.getImageData(0,0,64,64).data,vaz=0;for(var i=3;i<a.length;i+=4)if(a[i]<8)vaz++;
- var o={pronto:vaz>200};
- if(o.pronto){passo('carro');var s=Math.min(1,1400/Math.max(w,h)),k=cv(w*s,h*s),kx=c2(k,true);kx.drawImage(img,0,0,k.width,k.height);var kd=kx.getImageData(0,0,k.width,k.height).data,al=new Uint8Array(k.width*k.height);for(i=0;i<al.length;i++)al[i]=kd[i*4+3];var bx=caixa(al,k.width,k.height,60);if(!bx)throw new Error('Essa imagem está vazia');
-  o.r=[bx.x0/s,bx.y0/s,bx.x1/s,bx.y1/s]}
- else{passo('carro');var m1=await masc(img,[0,0,w,h]),b=caixa(m1,1024,1024,127);if(!b)throw new Error('Não achei o carro nessa foto');o.r=[b.x0*w/1024,b.y0*h/1024,b.x1*w/1024,b.y1*h/1024]}
- var lw=o.r[2]-o.r[0],lh=o.r[3]-o.r[1],px=lw*.06,py=lh*.08,R=o.R=[Math.max(0,o.r[0]-px),Math.max(0,o.r[1]-py),Math.min(w,o.r[2]+px),Math.min(h,o.r[3]+py)].map(Math.round);
- passo('placa');o.placas=await A.lerPlacas(img,R);o.placas=o.placas.filter(function(p){var x=(p.cx[0]+p.cx[2])/2,y=(p.cx[1]+p.cx[3])/2;return x>o.r[0]&&x<o.r[2]&&y>o.r[1]+lh*.25&&y<o.r[3]&&(p.cx[2]-p.cx[0])>lw*.05&&(p.txt.length>4||p.conf>.6)});
- var pl=o.placas[0];o.q=pl?cantos(img,pl.cx):null;if(achou)achou(pl?pl.txt:'');
- o.k=Math.min(LARG/lw,1800/(R[3]-R[1]),2600/(R[2]-R[0]));o.nitido=1/o.k;
- o.foto=pedaco(img,R[0],R[1],R[2]-R[0],R[3]-R[1],(R[2]-R[0])*o.k,(R[3]-R[1])*o.k);var W2=o.foto.width,H2=o.foto.height;
- if(o.pronto){var fd=c2(o.foto,true).getImageData(0,0,W2,H2).data;o.m=new Uint8Array(W2*H2);for(i=0;i<o.m.length;i++)o.m[i]=fd[i*4+3]}
- else{passo('borda');o.m=aumenta(await masc(img,R),1024,1024,W2,H2)}
- img.width=img.height=1;A.acaba(o);return o};
+A.recorta=async function(f,passo,achou,p,pls){passo=passo||function(){};p=p||await A.pequena(f);
+ /* a placa vem antes, com o leitor sozinho na memória; depois ele sai e entra o do carro */
+ if(!pls){passo('placa');pls=await A.lerPlacas(p);A.fecharIA()}if(achou&&pls[0])achou(pls[0].txt);var w=p.width,h=p.height,z=p.W/w,i;
+ var m=cv(64,64),mx=c2(m,true);mx.drawImage(p,0,0,64,64);var a=mx.getImageData(0,0,64,64).data,vaz=0;for(i=3;i<a.length;i+=4)if(a[i]<8)vaz++;
+ var o={pronto:vaz>200},b,m1;if(!o.pronto)passo('carro');
+ if(o.pronto){var pd=c2(p,true).getImageData(0,0,w,h).data,al=new Uint8Array(w*h);for(i=0;i<al.length;i++)al[i]=pd[i*4+3];b=caixa(al,w,h,60);if(!b)throw new Error('Essa imagem está vazia');b=[b.x0,b.y0,b.x1,b.y1]}
+ else{m1=await olha(p,[0,0,w,h]);b=caixa(limpa(m1,Q,Q),Q,Q,127);if(!b)throw new Error('Não achei o carro nessa foto');b=[b.x0*w/Q,b.y0*h/Q,b.x1*w/Q,b.y1*h/Q]}
+ var lw=b[2]-b[0],lh=b[3]-b[1],cor=function(px,py){return[Math.max(0,b[0]-lw*px),Math.max(0,b[1]-lh*py),Math.min(w,b[2]+lw*px),Math.min(h,b[3]+lh*py)].map(Math.round)},R=cor(.06,.08);
+ if(!o.pronto){passo('perto');var r3=cor(.06,.30),m2=await olha(p,R),m3=await olha(p,r3,true),GW=1024,GH=1024,ac=new Float32Array(GW*GH);junta(ac,m1,[0,0,w,h],R,GW,GH);junta(ac,m2,R,R,GW,GH);junta(ac,m3,r3,R,GW,GH,true);var md=new Uint8Array(GW*GH);for(i=0;i<md.length;i++)md[i]=ac[i]/3+.5;md=limpa(md,GW,GH)}
+ A.fecharIA();var serve=function(q){var x=(q.cx[0]+q.cx[2])/2,y=(q.cx[1]+q.cx[3])/2;return x>b[0]&&x<b[2]&&y>b[1]+lh*.25&&y<b[3]&&(q.cx[2]-q.cx[0])>lw*.05&&(q.txt.length>4||q.conf>.6)};o.placas=pls.filter(serve);if(!o.placas.length){o.placas=(await A.lerPlacas(p,R)).filter(serve);A.fecharIA();if(achou&&o.placas[0])achou(o.placas[0].txt)}
+ var pl=o.placas[0];o.q=pl?cantos(p,pl.cx).map(function(q){return[q[0]*z,q[1]*z]}):null; 
+ passo('borda');o.R=R.map(function(v){return Math.round(v*z)});o.R[2]=Math.min(p.W,o.R[2]);o.R[3]=Math.min(p.H,o.R[3]);var RW=o.R[2]-o.R[0],RH=o.R[3]-o.R[1];o.k=Math.min(LARG/(lw*z),1800/RH,2600/RW);o.nitido=1/o.k;p.width=p.height=1;
+ o.foto=await A.revela(f,o);var W2=o.foto.width,H2=o.foto.height;
+ if(o.pronto){var fd=c2(o.foto,true).getImageData(0,0,W2,H2).data;o.m=new Uint8Array(W2*H2);for(i=0;i<o.m.length;i++)o.m[i]=fd[i*4+3]}else o.m=aumenta(md,GW,GH,W2,H2);
+ A.acaba(o);return o};
+/* quanto vermelho de lanterna há em volta da placa: separa traseira de frente */
+A.lanterna=function(p,cx){var w=cx[2]-cx[0],h=cx[3]-cx[1],x0=Math.max(0,cx[0]-w*4.5),y0=Math.max(0,cx[1]-h*4),x1=Math.min(p.width,cx[2]+w*4.5),y1=Math.min(p.height,cx[3]+h*2),c=pedaco(p,x0,y0,x1-x0,y1-y0,200,100),d=c2(c,true).getImageData(0,0,200,100).data,n=0;for(var i=0;i<d.length;i+=4)if(d[i]>95&&d[i]>d[i+1]*1.9&&d[i]>d[i+2]*1.7)n++;return n/20000};
 /* borda lisa, sem halo do fundo antigo, e a placa por cima */
 A.acaba=function(o){var c=cv(o.foto.width,o.foto.height),x=c2(c,true),w=c.width,h=c.height;x.drawImage(o.foto,0,0);var D=x.getImageData(0,0,w,h),d=D.data,m,i,n=w*h;
  if(o.pronto&&!o.mexeu){m=new Float32Array(n);for(i=0;i<n;i++)m[i]=o.m[i]/255}

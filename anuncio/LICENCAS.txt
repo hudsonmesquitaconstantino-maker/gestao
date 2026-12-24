@@ -1,6 +1,6 @@
 Componentes de terceiros usados na pasta anuncio/
 - ort.js, ort.wasm: ONNX Runtime Web (Microsoft), licenca MIT
-- recorte.onnx: IS-Net / DIS (Xuebin Qin e outros), licenca Apache 2.0, reduzido para 8 bits
+- carro512.onnx: IS-Net / DIS (Xuebin Qin e outros), licenca Apache 2.0, reduzido para 8 bits
 - placa.onnx: open-image-models (ankandrew), licenca MIT
 - letras.onnx: fast-plate-ocr (ankandrew), licenca MIT
 - bc700.woff2, bc800i.woff2: Barlow Condensed (Jeremy Tribby), SIL Open Font License 1.1
