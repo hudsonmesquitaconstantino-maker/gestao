@@ -1700,7 +1700,7 @@ html.gsplOn.gsplFull,html.gsplOn.gsplFull body,html.gsplOn.gsplFull body.locked{
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script>
 /* ===================== GUIMASCAR GESTÃO — NÚCLEO ===================== */
-var APP_VER=381; var APP_DATE='24/12/2026';
+var APP_VER=382; var APP_DATE='24/12/2026';
 /* v154: o número no topo vem de APP_VER (antes era texto fixo e mostrava versão velha). */
 (function(){function _verNum(){var e=document.getElementById('verNum');if(e)e.textContent='v'+APP_VER}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_verNum);else _verNum()})();
 var firebaseConfig={apiKey:"AIzaSyCOFRrTkOF0s3fs4-43IyO1NNVpBscRquw",authDomain:"guimas-73e01.firebaseapp.com",databaseURL:"https://guimas-73e01-default-rtdb.firebaseio.com",projectId:"guimas-73e01",storageBucket:"guimas-73e01.firebasestorage.app",messagingSenderId:"331815846980",appId:"1:331815846980:web:14440afc3186b0f1082811"};
@@ -7768,7 +7768,7 @@ function verManut(id){
  openSheet(h+
   '<div class="v102actionbar"><button class="btn ok v102primary" onclick="verTermoManut(\''+id+'\')">📄 Relatório de manutenção (PDF)</button>'+
   '<button class="btn sec" onclick="editarManut(\''+id+'\')">✏️ Editar manutenção</button>'+
-  '<button class="btn sec" onclick="copiarManut(\''+id+'\')">📋 Copiar para WhatsApp</button>'+
+  (m.garantia?'<button class="btn sec" onclick="copiarManut(\''+id+'\')">📋 Copiar para WhatsApp</button>':gxMecs(m).length?'<button class="btn sec" onclick="gxEnviarManut(\''+id+'\')">Enviar para o mecânico</button>':'')+
   (S.carros[m.carro]?'<button class="btn sec" onclick="closeSheet(2);ficha(\''+m.carro+'\')">🚗 Abrir ficha do carro</button>':'')+
   '<button class="btn red" onclick="excluirManut(\''+id+'\')">🗑 Excluir manutenção</button>'+
   '<button class="btn sec" onclick="closeSheet(2)">Fechar</button></div>',2);
@@ -8197,7 +8197,7 @@ function vHistorico(){
      '<div class="sub" style="margin:-2px 0 6px">Frota F\u00e1bio R$ '+fmtBRL(fo.totalFrota)+' \u00b7 Frota Hudson R$ '+fmtBRL(fo.totalPessoal)+
      ' \u00b7 toque para ver os itens</div></summary>'+
      /* v332 (Hudson 30/11): "copiar fatura" logo abaixo do fornecedor ao abrir, não lá no fim da lista de itens */
-     '<div style="margin:2px 0 8px"><span class="chip tap" onclick="copiarFechamento(\''+ym+'\',\''+esc(fo.nome).replace(/'/g,"\\\\'")+'\')">\ud83d\udccb copiar fatura</span></div>'+det+
+     '<div style="margin:2px 0 8px"><span class="chip tap" onclick="gxEnviarFatura(\''+ym+'\',\''+esc(fo.nome).replace(/'/g,"\\\\'")+'\')">enviar imagem</span> <span class="chip tap" onclick="copiarFechamento(\''+ym+'\',\''+esc(fo.nome).replace(/'/g,"\\\\'")+'\')">\ud83d\udccb copiar fatura</span></div>'+det+
      '<div style="height:8px"></div></details>';
   });
   if(f.outros&&f.outros.length){
@@ -12998,7 +12998,7 @@ window.buildManutTexto=buildManutTexto=function(m,carro){
   });
  }
  /* observação solta (ex.: troca de bateria) entra no texto; mensagem antiga completa não */
- var _ob=String(m.texto||'').trim();if(_ob&&!/^\*(VE[ÍI]CULO|🔧|🏷)/.test(_ob))t+='\n'+_ob+'\n';
+ var _ob=String(m.texto||'').trim();if(_ob&&!/^\*/.test(_ob))t+='\n'+_ob+'\n';
  if(m.total>0)t+='\n'+WA_LINHA+'\n*💰 TOTAL: R$ '+fmtBRL(m.total)+'*';
  return t;
 };
@@ -13157,7 +13157,7 @@ window.buildManutTexto=buildManutTexto=function(m,carro){
   (b.servicos||[]).forEach(function(s){L.push(_waPend(s,'- ',1))});
  });
  /* v326: observação solta (ex.: troca de bateria) entra no texto; mensagem antiga completa não */
- var _ob=String(m.texto||'').trim();if(_ob&&!/^\*(VE[ÍI]CULO|🔧|🏷)/.test(_ob)){L.push('');_waQuebra(_ob,WA_W).forEach(function(x){L.push(x)})}
+ var _ob=String(m.texto||'').trim();if(_ob&&!/^\*/.test(_ob)){L.push('');_waQuebra(_ob,WA_W).forEach(function(x){L.push(x)})}
  var t='*🔧 MANUTENÇÃO — '+_waCarro(carro,pk)+'*\n'+_waBloco(L);
  if(m.total>0)t+='\n*💰 TOTAL: R$ '+fmtBRL(m.total)+'*';
  return t;
@@ -16909,6 +16909,7 @@ var GI={
  box:'<path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/>',teste:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/>',
  seta:'<path d="M7 4L3.5 7.5 7 11"/><path d="M3.5 7.5h13"/><path d="M17 13l3.5 3.5L17 20"/><path d="M20.5 16.5h-13"/>',
  pessoa:'<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c1.2-4 4-6 7.5-6s6.3 2 7.5 6"/>',pin:'<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
+ envia:'<path d="M12 15V3.5M8 7.5l4-4 4 4"/><path d="M7.5 11h-2v9.5h13V11h-2"/>',
  mais:'<path d="M12 5v14M5 12h14"/>'};
 function gi(n){return '<svg class="gxi" viewBox="0 0 24 24" aria-hidden="true">'+(GI[n]||GI.dots)+'</svg>'}
 window.gxIco=gi;
@@ -16918,7 +16919,7 @@ function cab(){try{var r=document.getElementById('hbRobo');if(r&&!r.getAttribute
 cab();setTimeout(cab,1500);
 
 /* ---------- PENDÊNCIAS ---------- */
-window.GXE=null;
+window.GXE=null;window.GXFA={};
 function n2(n,s,p){return n+' '+(n===1?s:p)}
 function gxPend(){
  var cs=carrosOrdenados().filter(function(c){return c.status!=='pessoal'&&n4DaFrota(c)});
@@ -17101,14 +17102,14 @@ function gxVM(id){var m=S.manutencoes&&S.manutencoes[id],sb=document.getElementB
  var c=S.carros[m.carro]||{},orig=document.createElement('div');orig.className='gxOrig';orig.hidden=true;while(sb.firstChild)orig.appendChild(sb.firstChild);
  var bt=[].slice.call(orig.querySelectorAll('button,[onclick]'));window._gxVMb=bt;
  function ac(re){var b=bt.filter(function(x){return re.test(x.textContent||'')})[0];return b?bt.indexOf(b):-1}
- var iPdf=ac(/Relat/i),iWa=ac(/Copiar|WhatsApp/i),iEd=ac(/Editar manut/i),iFi=ac(/ficha/i),iEx=ac(/Excluir/i),iRe=ac(/^\s*reabrir/i),iFin=ac(/Finalizar|Fechar manut/i);
+ var iPdf=ac(/Relat/i),iWa=ac(/Copiar|Enviar para o mec/i),mecs=gxMecs(m),iEd=ac(/Editar manut/i),iFi=ac(/ficha/i),iEx=ac(/Excluir/i),iRe=ac(/^\s*reabrir/i),iFin=ac(/Finalizar|Fechar manut/i);
  var ab=m.situacao==='aberta',semKm=!m.odometro&&!m.semKmOk,dv=divMotEfetivo(m),mot=m.motorista?primNome(m.motorista):'motorista',dI=m.dataIni,dF=m.dataFim,nd=dI&&dF&&dF!==dI?diasEntre(dI,dF):0;
  var quando=dI?(dF&&dF!==dI?dsem(dI)+' a '+dsem(dF):diaSemanaBR(dI)+', '+dataBR(dI)):'sem data';
  var h='<div class="gxVM"><div class="gxMH">'+(c.placa?plateHtml(c.placa):'')+'<div><div class="t">'+esc(oQue(m))+'</div><div class="s">'+esc(c.placa?n4Nome(c):'carro fora da frota')+' · '+esc(quando)+'</div></div></div>';
  h+='<div class="gxPills">'+(ab?'<span class="gxPill y">Em aberto</span>':'<span class="gxPill">Fechada</span>')+(nd>=2?'<span class="gxPill">'+nd+' dias</span>':'')+(m.odometro?'<span class="gxPill">'+Number(m.odometro).toLocaleString('pt-BR')+' km</span>':(semKm?'<span class="gxPill y">sem km</span>':''))+(m.motorista?'<span class="gxPill">'+esc(mot)+'</span>':'')+'</div>';
  var nossa=(+m.total||0)*(100-dv)/100;
  h+='<div class="gxHeroS"><div class="l">Total</div><div class="v">'+(m.total?brlH(m.total):'<span style="font-size:24px;color:var(--tx2)">sem valor</span>')+'</div><div class="n">'+(!(+m.total)?'sem custo lançado':dv===50?'Meio a meio com '+esc(mot)+' · <b>nossa parte '+brl(nossa)+'</b>':dv===100?'<b>100% do '+esc(mot)+'</b> · nada para nós':'<b>100% nossa</b>')+'</div></div>';
- var acs=[[iPdf,'doc','Relatório PDF',1],[iWa,'copy','WhatsApp'],[iEd,'edit','Editar'],[iFi,'carro','Ficha do carro']].filter(function(a){return a[0]>=0});
+ var acs=[[iPdf,'doc','Relatório PDF',1],[iWa,mecs.length?'envia':'copy',mecs.length===1?'Enviar para '+esc(primNome(mecs[0].t)):mecs.length?'Enviar para mecânico':'WhatsApp'],[iEd,'edit','Editar'],[iFi,'carro','Ficha do carro']].filter(function(a){return a[0]>=0});
  if(acs.length)h+='<div class="gxAcs">'+acs.map(function(a){return '<button class="'+(a[3]?'w':'')+'" onclick="gxClk('+a[0]+')"><i>'+gi(a[1])+'</i>'+a[2]+'</button>'}).join('')+'</div>';
  var esp=ab?[].slice.call(orig.querySelectorAll('.msitP')):[];
  var pcs=(m.pecas||[]).filter(function(p){return p&&(p.desc||p.valor)});
@@ -17153,7 +17154,7 @@ function vHistForn(origHtml){var ym=GXHM,f=null;try{f=fechamentoDoMes(ym)}catch(
   '<div class="n">'+(ok?'<span class="gxDot gr"></span> Conferência: fornecedores e itens batem centavo por centavo':'<span class="gxDot r"></span> A conferência não fechou — veja o fechamento completo abaixo')+'</div></div>';
  h+='<div class="gxSecH"><b>Fornecedores</b><span>'+fs.length+' · quem mais recebeu primeiro</span></div><div class="gxBox">'+fs.map(function(x,i){var cs=Object.keys(x.carros||{}).map(function(k){return x.carros[k]});
   var det=cs.map(function(cc){var car=S.carros[cc.pk]||{};return '<div class="c">'+(car.placa?esc(fmtPlaca(car.placa))+' · '+esc(n4Nome(car)):esc(cc.pk))+(cc.pessoal?' <span class="gxTag">Hudson</span>':'')+'</div>'+(cc.itens||[]).map(function(it){return '<div class="l"><span>'+esc(it.desc||'')+(it.data?' · '+esc(dataBR(it.data).slice(0,5)):'')+'</span><b>'+brl(it.valor)+'</b></div>'}).join('')}).join('');
-  return '<div><div class="gxHm" onclick="this.nextElementSibling.classList.toggle(\'on\')"><div class="g"><div class="t">'+esc(x.nome||'(sem fornecedor)')+'</div><div class="s">'+[x.totalFrota?'Fábio '+brl(x.totalFrota):'',x.totalPessoal?'Hudson '+brl(x.totalPessoal):''].filter(Boolean).join(' · ')+'</div></div><div class="v">'+brl(x.total)+'</div></div><div class="gxFz"><div><div class="gxFi">'+det+'</div>'+(x.nome&&!/sem fornecedor/i.test(x.nome)?'<button class="btn ok" style="margin:0 0 12px" onclick="copiarFechamento(\''+ym+'\',\''+String(x.nome).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\')">'+gi('copy')+' Copiar fatura para o WhatsApp</button>':'')+'</div></div></div>'}).join('')+'</div>';
+  return '<div><div class="gxHm" data-f="'+esc(ym+'|'+(x.nome||''))+'" onclick="GXFA[this.getAttribute(\'data-f\')]=this.nextElementSibling.classList.toggle(\'on\')"><div class="g"><div class="t">'+esc(x.nome||'(sem fornecedor)')+'</div><div class="s">'+[x.totalFrota?'Fábio '+brl(x.totalFrota):'',x.totalPessoal?'Hudson '+brl(x.totalPessoal):''].filter(Boolean).join(' · ')+'</div></div><div class="v">'+brl(x.total)+'</div></div><div class="gxFz'+(GXFA[ym+'|'+(x.nome||'')]?' on':'')+'"><div>'+(x.nome&&!/sem fornecedor/i.test(x.nome)?'<div class="gxFb"><button class="btn ok" onclick="gxEnviarFatura(\''+ym+'\',\''+String(x.nome).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\')">'+gi('envia')+' Enviar imagem</button><button class="btn sec" onclick="copiarFechamento(\''+ym+'\',\''+String(x.nome).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\')">'+gi('copy')+' Copiar fatura</button></div>':'')+'<div class="gxFi">'+det+'</div>'+''+'</div></div></div>'}).join('')+'</div>';
  h+='<div class="gxBox" style="margin-top:12px"><div class="gxRow" onclick="listaGarantias()"><div class="g"><div class="t">Descontos na fatura</div><div class="s">peça com defeito que o fornecedor desconta</div></div><span class="gxCh">›</span></div><div class="gxRow" onclick="abrirGarantia()"><div class="g"><div class="t">Lançar desconto</div></div><span class="gxCh">›</span></div><div class="gxRow" onclick="listaAvulsos()"><div class="g"><div class="t">Carro fora da frota</div><div class="s">gasto de carro vendido ou excluído</div></div><span class="gxCh">›</span></div><div class="gxRow" onclick="window._hFSub=\'ano\';render()"><div class="g"><div class="t">Fechamento do ano</div></div><span class="gxCh">›</span></div></div>';
  h+='<details class="gxDet"><summary>Fechamento completo (como era)</summary><div>'+origHtml+'</div></details>';
  return h}
@@ -18012,6 +18013,133 @@ html.teclado #n3c:has(.gxCtBar) .n3passo{scroll-margin-top:64px}
 #pdfFull .pdftop{height:calc(env(safe-area-inset-top,0px) + 56px);box-sizing:border-box;padding-bottom:9px;align-items:flex-end}
 #pdfFull .pdftop .pdfttl{line-height:38px}
 </style>
+<style id="g382Css">
+/* ===== v382 (Hudson 24/12): janela Enviar para o grupo ===== */
+#gxEnv{position:fixed;inset:0;z-index:99000;background:rgba(0,0,0,.62);display:flex;align-items:flex-end;justify-content:center;animation:gxEnvE .22s ease;-webkit-user-select:none;user-select:none}
+#gxEnv .cx{width:100%;max-width:520px;box-sizing:border-box;background:#1A1B1F;border-radius:28px 28px 0 0;padding:16px 16px calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;max-height:calc(100% - env(safe-area-inset-top,0px) - 14px);animation:gxEnvS .34s cubic-bezier(.2,.8,.2,1);color:#F4F5F6}
+#gxEnv .tp{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;flex:none}#gxEnv .tp b{font-size:21px;font-weight:650;letter-spacing:-.02em}
+#gxEnv button{font-family:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#gxEnv .tp b{flex:1;min-width:0;white-space:nowrap}#gxEnv .sg{display:flex;background:rgba(255,255,255,.09);border-radius:999px;padding:3px;flex:none}#gxEnv .sg button{min-height:44px;padding:0 18px;border-radius:999px;background:none;color:#B9BEC6;font-size:14.5px;font-weight:600}#gxEnv .sg button.on{background:#F2F3F4;color:#0B0C0E}
+#gxEnv .tp .x{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.1);color:#F4F5F6;font-size:25px;line-height:1;padding:0 0 2px;flex:none}
+#gxEnv .ch{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:0 16px;flex:none}#gxEnv .ch::-webkit-scrollbar{display:none}
+#gxEnv .ch button{flex:none;min-height:44px;border-radius:999px;padding:0 17px;font-size:15px;font-weight:600;background:rgba(255,255,255,.09);color:#D5D8DD;white-space:nowrap}#gxEnv .ch button.on{background:#F2F3F4;color:#0B0C0E}
+#gxEnv .vi{flex:0 1 auto;min-height:150px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-radius:18px;background:#0E0F12;position:relative}
+#gxEnv .vi img{display:block;width:100%;height:auto;transition:opacity .2s}#gxEnv .vi.esp img{opacity:.25}#gxEnv .vi img:not([src]){min-height:46vh}
+#gxEnv small{display:block;text-align:center;font-size:13.5px;line-height:1.35;color:#A6ABB3;margin:10px 6px 12px;flex:none}
+#gxEnv .ok{width:100%;min-height:54px;border-radius:17px;background:#F2F3F4;color:#0B0C0E;font-size:17px;font-weight:650;flex:none;transition:transform .2s,opacity .2s}#gxEnv .ok:active{transform:scale(.98)}#gxEnv .ok:disabled{opacity:.45}
+#gxEnv .tx{width:100%;min-height:46px;background:none;color:#D5D8DD;font-size:16px;font-weight:600;flex:none;margin-top:4px}
+:root:is(#z#z#z,html) body #toast{z-index:99990!important}
+:root:is(#z#z#z,html) body:has(#gxEnv) #toast{top:calc(env(safe-area-inset-top,0px) + 14px)!important;bottom:auto!important}
+#hWrap .gxFb,.gxFb{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:2px 0 12px}:root:is(#z#z#z,html) body .gxFb .btn{margin:0!important;min-height:48px;padding:0 8px!important;font-size:15px!important;display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;width:auto!important;min-width:0}.gxFb .gxi{width:19px;height:19px;flex:none}
+@keyframes gxEnvE{from{opacity:0}}@keyframes gxEnvS{from{transform:translateY(60px)}}
+@media(prefers-reduced-motion:reduce){#gxEnv,#gxEnv .cx{animation:none}}
+@media(max-width:350px){:root:is(#z#z#z,html) body .gxFb .btn{font-size:13.5px!important;gap:5px;padding:0 5px!important}.gxFb .gxi{width:16px;height:16px}}
+</style>
+<script>
+/* ===== v382 (Hudson 24/12) — ENVIAR PARA O GRUPO =====
+   Dentro da manutenção: cada mecânico recebe só o serviço e o valor dele. Em Fornecedores: a fatura do mês inteira.
+   A manutenção completa continua sendo o Relatório PDF. Tudo sai como foto, com a logo e a placa. O WhatsApp encolhe foto para 1600 px no lado maior;
+   por isso, quando a lista é comprida, ela vai em duas ou três colunas, que é o que mantém a letra nítida numa foto só.
+   Se nem assim der, sai em PDF na largura do celular (que o WhatsApp não comprime). O PDF também pode ser escolhido.
+   Nada aqui grava em S. "Copiar texto" continua existindo, porque imagem não aparece na busca do WhatsApp. */
+(function(){
+var F='-apple-system,"SF Pro Display","Inter Display",Inter,"Helvetica Neue",Arial,sans-serif',NV='#0D1B3E',VD='#007F80',AM='#F2A900',TX='#101828',CZ='#667085',W=1080,M=64,LC=W-2*M,LOGO=null,EV=null;
+function logo(){return LOGO?Promise.resolve(LOGO):new Promise(function(ok){var i=new Image(),t=setTimeout(function(){ok(null)},4000);i.onload=function(){clearTimeout(t);LOGO=i;ok(i)};i.onerror=function(){clearTimeout(t);ok(null)};i.src='anuncio/logo-branca.png'})}
+function f(g,p,s){g.font=p+' '+s+'px '+F}
+function esq(g,t,x,y,c){g.fillStyle=c;g.textAlign='left';g.fillText(t,x,y)}
+function dir(g,t,x,y,c){g.fillStyle=c;g.textAlign='right';g.fillText(t,x,y);g.textAlign='left'}
+function quebra(g,t,l){var o=[],a='';String(t||'').replace(/\s+/g,' ').trim().split(' ').forEach(function(x){while(g.measureText(x).width>l&&x.length>4){var n=x.length;while(n>3&&g.measureText(x.slice(0,n)).width>l)n--;if(a){o.push(a);a=''}o.push(x.slice(0,n));x=x.slice(n)}var j=a?a+' '+x:x;if(!a||g.measureText(j).width<=l)a=j;else{o.push(a);a=x}});if(a)o.push(a);return o.length?o:['']}
+function cabe(g,t,l){t=String(t||'');if(g.measureText(t).width<=l)return t;while(t.length>1&&g.measureText(t+'…').width>l)t=t.slice(0,-1);return t.trim()+'…'}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function placa(g,x,y,p,h){var w=h*2.95;g.fillStyle='#fff';rr(g,x,y,w,h,h*.16);g.fill();g.save();rr(g,x,y,w,h,h*.16);g.clip();g.fillStyle='#1F4FA8';g.fillRect(x,y,w,h*.26);g.restore();g.lineWidth=Math.max(1.6,h*.035);g.strokeStyle='#1B2330';rr(g,x,y,w,h,h*.16);g.stroke();var z=h*.5;f(g,800,z);var lz=g.measureText(p).width;if(lz>w*.9)f(g,800,z*w*.9/lz);g.fillStyle='#111';g.textAlign='center';g.fillText(p,x+w/2,y+h*.81);g.textAlign='left'}
+function reais(v){v=_r2(Number(v)||0);return (v<0?'- ':'')+'R$ '+fmtBRL(Math.abs(v))}
+function num(v){v=_r2(Number(v)||0);return (v<0?'- ':'')+fmtBRL(Math.abs(v))}
+function tem(v){return Math.abs(Number(v)||0)>.004}
+function topo(g,w,a,b,med){var M=g._m||64;if(!med){g.fillStyle=NV;g.fillRect(0,0,w,150);g.fillStyle=AM;g.fillRect(0,150,w,6);
+ if(LOGO)g.drawImage(LOGO,M,39,72*LOGO.width/LOGO.height,72);else{f(g,800,46);esq(g,'Guimas Car',M,91,'#fff')}
+ f(g,700,34);dir(g,a,w-M,70,'#fff');f(g,500,29);dir(g,b,w-M,110,'#B9C6E0')}}
+/* cada desenho é {cab, bl:[blocos], pe}: os blocos podem ficar em uma, duas ou três colunas */
+function faixa(rot,nome,v,sec){return {ini:1,sec:sec,f:function(g,med,x,y){y+=26;if(!med){g.fillStyle='#EAF5F5';rr(g,x-24,y,LC+48,104,24);g.fill();f(g,800,27);esq(g,rot.toUpperCase(),x,y+40,VD);f(g,800,48);var vw=tem(v)?g.measureText(reais(v)).width:0;if(vw)dir(g,reais(v),x+LC,y+69,TX);f(g,800,41);esq(g,cabe(g,nome,LC-vw-30),x,y+(rot?84:67),TX)}return y+118}}}
+function total(t,v){return function(g,med,w){var M=g._m||64;if(!med){g.fillStyle=NV;g.fillRect(0,0,w,142);f(g,600,34);esq(g,t,M,84,'#B9C6E0');f(g,800,62);dir(g,reais(v),w-M,93,'#fff')}return 142}}
+/* ---------- SERVIÇO DO MECÂNICO: só o que ele fez e o valor dele ---------- */
+function servs(b){return (Array.isArray(b.servicos)?b.servicos:String(b.servicos||'').split('\n')).map(function(x){return String(x||'').trim()}).filter(Boolean)}
+function linha(t,sec){return {sec:sec,f:function(g,med,x,y){f(g,500,40);var l=quebra(g,t,LC-34);y+=54;l.forEach(function(s,n){if(n)y+=47;if(med)return;if(!n){g.fillStyle=VD;g.beginPath();g.arc(x+9,y-14,7,0,7);g.fill()}f(g,500,40);esq(g,s,x+34,y,TX)});return y+6}}}
+function vao(h){return {vao:1,f:function(g,med,x,y){return y+h}}}
+function diasDe(m,bs){var i=bs.map(function(b){return b.dataIni}).filter(Boolean).sort()[0]||m.dataIni;return [i,bs.map(function(b){return b.dataFim||b.dataIni}).filter(Boolean).sort().pop()||m.dataFim||i]}
+function pServ(m,car,bs){var pk=car.placa||(String(m.carro||'').charAt(0)==='~'?'':m.carro),bl=[],tot=_r2(bs.reduce(function(a,b){return a+(Number(b.valor)||0)},0)),
+  dd=diasDe(m,bs),ini=dd[0],fim=dd[1];
+ bs.forEach(function(b){var nm=String(b.nome||b.titulo||'Mão de obra').trim();bl.push(faixa('Serviço',nm,bs.length>1?b.valor:0,nm));servs(b).forEach(function(s){bl.push(linha(s,nm))});bl.push(vao(14))});
+ return {bl:bl,cab:function(g,med,w){var M=g._m||64,y=238;topo(g,w,'Serviço',_waPeriodo(ini,fim),med);if(!med){f(g,800,58);esq(g,cabe(g,car.nome||'Carro',w-2*M-(pk?250:0)),M,y,TX);if(pk)placa(g,w-M-72*2.95,y-56,fmtPlaca(pk),72)}
+  var i=[],d=_diasTxt(ini,fim);if(_odoM(m))i.push(String(_odoM(m)));if(d&&fim&&fim!==ini)i.push(String(d).replace(/\D/g,'')+' dias');if(m.motorista&&_n3MotReal(m.motorista))i.push('com '+primNome(m.motorista));
+  if(i.length){y+=50;if(!med){f(g,500,37);esq(g,cabe(g,i.join('  ·  '),w-2*M),M,y,CZ)}}return y+2},vao:16,
+  fim:34,pe:tem(tot)?total('Valor do serviço',tot):function(){return 20}}}
+/* ---------- FATURA ---------- */
+function pFat(ft,ym){var ks=Object.keys(ft.carros),n=ks.reduce(function(a,k){return a+ft.carros[k].itens.length},0),a=ks.filter(function(k){return !ft.carros[k].pessoal}),b=ks.filter(function(k){return ft.carros[k].pessoal}),dois=a.length&&b.length,bl=[];
+ function grupo(t,l){if(!l.length)return;if(t)bl.push({ini:1,f:function(g,med,x,y){y+=58;if(!med){f(g,800,29);esq(g,t.toUpperCase(),x,y,VD)}return y-6}});
+  l.forEach(function(k){var c=ft.carros[k],car=S.carros[c.pk]||{},av=String(c.pk).charAt(0)==='~',um=c.itens.length===1,nm=car.nome||(av?c.pk.slice(1):'Carro');
+   bl.push({ini:1,f:function(g,med,x0,y){y+=78;if(!med){var h=50,x=x0;if(!av){placa(g,x0,y-40,fmtPlaca(c.pk),h);x=x0+h*2.95+22}f(g,800,41);var vw=um?0:g.measureText(num(c.sub)).width+24;if(!um)dir(g,num(c.sub),x0+LC,y,TX);esq(g,cabe(g,nm,x0+LC-x-vw),x,y,TX);g.fillStyle='#E4E7EC';g.fillRect(x0,y+24,LC,2)}return y+28}});
+   c.itens.forEach(function(i){var d=String(i.desc||''),mm=d.match(/^(?:DESCONTO|GARANTIA)\s*[—-]\s*(.*?)(?:\s*\(compra de (\d{2}\/\d{2})\/\d{4}\))?$/i);if(_r2(i.valor)<0&&mm)d='Desconto: '+mm[1]+(mm[2]?' (compra '+mm[2]+')':'');
+    bl.push({sec:nm,f:function(g,med,x,y){f(g,600,38);var vl=tem(i.valor)?num(i.valor):'',lv=vl?g.measureText(vl).width+36:0;f(g,500,38);var ls=quebra(g,d,LC-112-lv);y+=51;ls.forEach(function(s,q){if(q)y+=44;if(med)return;if(!q){f(g,500,30);esq(g,i.data?dataBR(i.data).slice(0,5):'',x,y,CZ);if(vl){f(g,um?800:600,38);dir(g,vl,x+LC,y,i.valor<0?VD:TX)}}f(g,500,38);esq(g,s,x+112,y,TX)});return y}})});bl.push(vao(12))})}
+ grupo(dois?'Frota Fábio':'',a);grupo(dois?'Frota Hudson':'',b);
+ return {bl:bl,cab:function(g,med,w){var M=g._m||64,y=238;topo(g,w,'Fatura do mês',_nomeMes(ym),med);if(!med){f(g,800,58);esq(g,cabe(g,ft.nome,w-2*M),M,y,TX);f(g,500,37);esq(g,ks.length+(ks.length===1?' carro':' carros')+'  ·  '+n+(n===1?' item':' itens'),M,y+50,CZ)}y+=84;
+  if(!med){g.fillStyle='#EAF5F5';rr(g,M-24*M/64,y,w-2*M+48*M/64,152,28);g.fill();f(g,800,27);esq(g,'TOTAL A PAGAR',M,y+48,VD);f(g,800,70);esq(g,reais(ft.total),M,y+121,NV);if(dois){f(g,500,31);dir(g,'Frota Fábio  '+fmtBRL(ft.totalFrota),w-M,y+68,CZ);dir(g,'Frota Hudson  '+fmtBRL(ft.totalPessoal),w-M,y+112,CZ)}}return y+160},
+  fim:20,pe:function(g,med,w){if(!med){f(g,500,28);g.textAlign='center';g.fillStyle=CZ;g.fillText('Guimas Car · gerado em '+dataBR(hoje()),w/2,42);g.textAlign='left'}return 84}}}
+/* ---------- colunas: a menor quantidade em que a letra continua nítida depois do WhatsApp ---------- */
+var CL={1:[1080,64],2:[1080,64],3:[880,50]};
+function reparte(g,d,n){var cw=CL[n][0],mc=CL[n][1];LC=cw-2*mc;var hs=d.bl.map(function(b){return b.f(g,true,0,0)}),L=hs.length,q=n===1?1:n===2?1.35:1.7,melhor=null;
+ function altura(a,b){while(a<b&&d.bl[a].vao)a++;while(b>a&&d.bl[b-1].vao)b--;var h=0;for(var i=a;i<b;i++)h+=hs[i];return h+(a&&d.bl[a]&&!d.bl[a].ini&&d.bl[a].sec?84:0)}
+ function pode(i){return i>0&&i<L&&!(d.bl[i-1].ini)}
+ /* cortar uma lista no meio custa um pouco: só vale se encurtar a foto de verdade */
+ function tenta(ct){var c=[0].concat(ct,[L]),m=0,p=0;for(var i=0;i<n;i++){m=Math.max(m,altura(c[i],c[i+1]));var k=d.bl[c[i]];if(i&&k&&k.sec&&!k.ini)p+=70}if(!melhor||m+p<melhor.s)melhor={h:m,c:c,s:m+p}}
+ if(n===1)tenta([]);else for(var i=1;i<L;i++)if(pode(i)){if(n===2)tenta([i]);else for(var j=i+1;j<L;j++)if(pode(j))tenta([i,j])}
+ if(!melhor)return null;var w=cw*n/q;return {n:n,q:q,w:w,L:cw*n,c:melhor.c,hc:melhor.h,H:Math.ceil(d.cab(g,true,w)*q+(n>1?d.vao||0:0)+melhor.h+d.fim+d.pe(g,true,w)*q),v:n>1?d.vao||0:0}}
+function pinta(g,d,r){var w=r.w,q=r.q,cw=CL[r.n][0],mc=CL[r.n][1];LC=cw-2*mc;var y=d.cab(g,true,w)*q+r.v;g._m=mc/q;g.save();g.scale(q,q);d.cab(g,false,w);g.restore();
+ for(var i=0;i<r.n;i++){var a=r.c[i],b=r.c[i+1],yy=y,x=i*cw+mc;while(a<b&&d.bl[a].vao)a++;if(i){g.fillStyle='#E4E7EC';g.fillRect(i*cw-1,y+40,2,r.hc-20);if(d.bl[a]&&!d.bl[a].ini&&d.bl[a].sec){f(g,700,32);esq(g,cabe(g,d.bl[a].sec+', continuação',LC),x,yy+66,VD);yy+=84}}
+  for(;a<b;a++)yy=d.bl[a].f(g,false,x,yy)}
+ g.save();g.translate(0,y+r.hc+d.fim);g.scale(q,q);d.pe(g,false,w);g.restore();g._m=0}
+/* letra que sobra depois que o WhatsApp encolhe para 1600 px */
+function letra(r){return 38*Math.min(1,1600/Math.max(r.H,r.L))}
+/* ---------- desenho → arquivo ---------- */
+function tela(d,quer){return logo().then(function(){var c=document.createElement('canvas'),g=c.getContext('2d');c.width=c.height=8;var um=reparte(g,d,1),r=um,pdf=quer==='pdf';
+ if(!pdf&&letra(um)<27)[2,3].forEach(function(n){if(letra(r)>=24)return;var x=reparte(g,d,n);if(x&&letra(x)>letra(r))r=x});
+ if(!pdf&&!quer&&letra(r)<18)pdf=true;if(pdf)r=um;
+ var LW=r.L,k=pdf?Math.min(2,Math.sqrt(15e6/(LW*r.H))):Math.min(Math.sqrt(15e6/(LW*r.H)),Math.max(1,Math.min(1.5,1600/r.H)));
+ c.width=Math.round(LW*k);c.height=Math.round(r.H*k);g.setTransform(k,0,0,k,0,0);g.fillStyle='#fff';g.fillRect(0,0,LW,r.H+2);g.textBaseline='alphabetic';pinta(g,d,r);return {c:c,H:r.H,n:r.n,l:letra(r),pdf:pdf}})}
+function blob(c,t,q){return new Promise(function(ok,no){c.toBlob(function(b){b?ok(b):no(new Error('imagem vazia'))},t,q)})}
+/* PDF de uma página com a imagem dentro, montado aqui mesmo: funciona sem internet */
+function pdfDe(t){return blob(t.c,'image/jpeg',.9).then(function(b){return new Response(b).arrayBuffer()}).then(function(ab){var j=new Uint8Array(ab),w=297.64,h=+(w*t.c.height/t.c.width).toFixed(2),P=[],of=[],n=0,e=new TextEncoder();
+ function s(x){var u=typeof x==='string'?e.encode(x):x;P.push(u);n+=u.length}function ob(i,x){of[i]=n;s(i+' 0 obj\n'+x+'\nendobj\n')}
+ s('%PDF-1.4\n');ob(1,'<</Type/Catalog/Pages 2 0 R>>');ob(2,'<</Type/Pages/Kids[3 0 R]/Count 1>>');ob(3,'<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+w+' '+h+']/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>');
+ of[4]=n;s('4 0 obj\n<</Type/XObject/Subtype/Image/Width '+t.c.width+'/Height '+t.c.height+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+j.length+'>>\nstream\n');s(j);s('\nendstream\nendobj\n');
+ var q='q '+w+' 0 0 '+h+' 0 0 cm /I Do Q';ob(5,'<</Length '+q.length+'>>\nstream\n'+q+'\nendstream');var x=n;s('xref\n0 6\n0000000000 65535 f \n'+[1,2,3,4,5].map(function(i){return ('000000000'+of[i]).slice(-10)+' 00000 n \n'}).join('')+'trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+x+'\n%%EOF');return new Blob(P,{type:'application/pdf'})})}
+function chv(t){return semAcento(t).trim()}
+function nome(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9 ._-]+/g,' ').replace(/\s+/g,' ').trim()}
+/* ---------- janela ---------- */
+function fecha(){var e=document.getElementById('gxEnv');if(e)e.remove();if(EV&&EV.u)URL.revokeObjectURL(EV.u);EV=null}
+function monta(){var ev=EV,v=document.getElementById('gxEnvV'),b=document.getElementById('gxEnvB');if(!v)return;ev.arq=null;b.disabled=true;v.classList.add('esp');
+ var meu=ev.vez=(ev.vez||0)+1;ev.gera().then(function(p){return tela(p.p,ev.tipo).then(function(t){return (t.pdf?pdfDe(t):blob(t.c,'image/png')).then(function(bl){return blob(t.c,'image/jpeg',.86).then(function(pv){return {t:t,bl:bl,pv:pv,n:p.n}})})})}).then(function(r){
+  if(EV!==ev||ev.vez!==meu)return;if(ev.u)URL.revokeObjectURL(ev.u);ev.u=URL.createObjectURL(r.pv);ev.nome=nome(r.n)+(r.t.pdf?'.pdf':'.png');ev.bl=r.bl;ev.pdf=r.t.pdf;ev.col=r.t.n;ev.l=r.t.l;ev.H=r.t.H;[].forEach.call(document.querySelectorAll('#gxEnv .sg button'),function(b,n){b.classList.toggle('on',!!n===!!r.t.pdf)});try{ev.arq=new File([r.bl],ev.nome,{type:r.bl.type})}catch(e){}
+  var im=document.getElementById('gxEnvI');im.onload=function(){v.classList.remove('esp');v.scrollTop=0};im.src=ev.u;document.getElementById('gxEnvT').textContent=ev.diz()+(r.t.pdf&&!ev.tipo?'. Grande demais para foto, então vai em PDF':'');b.disabled=false}).catch(function(e){try{console.error(e)}catch(_){}if(EV===ev){v.classList.remove('esp');document.getElementById('gxEnvT').textContent='Não consegui montar a imagem. Use Copiar texto.'}})}
+function abre(tit,ev){fecha();EV=ev;var d=document.createElement('div');d.id='gxEnv';d.innerHTML='<div class="cx"><div class="tp"><b>'+esc(tit)+'</b><div class="sg"><button onclick="gxEnvT(\'foto\')">Foto</button><button onclick="gxEnvT(\'pdf\')">PDF</button></div><button class="x" aria-label="Fechar" onclick="gxEnvX()">×</button></div>'+(ev.op&&ev.op.length>1?'<div class="ch">'+ev.op.map(function(o,i){return '<button class="'+(i?'':'on')+'" onclick="gxEnvO('+i+')">'+esc(o.t)+'</button>'}).join('')+'</div>':'')+'<div class="vi esp" id="gxEnvV"><img id="gxEnvI" alt="Prévia do que vai para o grupo"></div><small id="gxEnvT">Montando…</small><button class="ok" id="gxEnvB" disabled onclick="gxEnvS()">Enviar para o grupo</button><button class="tx" onclick="gxEnvC()">Copiar texto</button></div>';
+ d.addEventListener('click',function(e){if(e.target===d)fecha()});document.body.appendChild(d);monta()}
+window.gxEnvX=fecha;
+window.gxEnvC=function(){if(EV)EV.copia()};
+window.gxEnvT=function(t){if(!EV||(EV.pdf?'pdf':'foto')===t&&EV.bl)return;EV.tipo=t;monta()};
+window.gxEnvO=function(i){if(!EV)return;EV.i=i;EV.tipo='';[].forEach.call(document.querySelectorAll('#gxEnv .ch button'),function(b,n){b.classList.toggle('on',n===i)});monta()};
+/* o arquivo já está pronto antes do toque: o iPhone só abre o compartilhar se for direto no toque */
+window.gxEnvS=function(){var e=EV;if(!e||!e.bl)return;if(navigator.share&&e.arq&&(!navigator.canShare||navigator.canShare({files:[e.arq]}))){navigator.share({files:[e.arq]}).then(function(){if(EV===e)fecha()},function(x){if(x&&x.name==='AbortError')return;_pdfShareFallback(e.bl,e.nome)});return}_pdfShareFallback(e.bl,e.nome)};
+/* mecânicos de vocês nesta manutenção, só depois de finalizada (cada um só vê o serviço dele). "Mecânico do Fulano" é o do motorista: não entra */
+window.gxMecs=function(m){var o=[],v={},mt=chv(m&&m.motorista);if(!m||m.garantia||m.situacao==='aberta')return o;(m.blocos||[]).forEach(function(b){var n=String(b&&b.nome||'').trim(),k=chv(n);if(!n||(!servs(b).length&&!tem(b.valor))||k===mt||/^(mecanic[oa]|eletricista|borracheiro|lanterneiro|pintor|amigo|motorista) d[aeo]s? |^(o )?motorista$|^(hudson|fabio)$/.test(k))return;if(!v[k]){v[k]={t:n,bs:[]};o.push(v[k])}v[k].bs.push(b)});return o};
+window.gxEnviarManut=function(id){var m=S.manutencoes&&S.manutencoes[id];if(!m){toast('⚠️ Manutenção não encontrada');return}var op=gxMecs(m);if(!op.length){copiarManut(id);return}
+ var car=_carroDaManut(m);
+ abre('Enviar',{i:0,op:op,diz:function(){var o=op[this.i];return 'Só o que '+o.t+' fez'+(o.bs.some(function(b){return tem(b.valor)})?' e o valor dele':'')},
+  copia:function(){var o=op[this.i],cp={};Object.keys(m).forEach(function(k){cp[k]=m[k]});cp.pecas=[];cp.blocos=o.bs;var d=diasDe(m,o.bs);cp.dataIni=d[0];cp.dataFim=d[1];cp.totalPecas=0;cp.total=cp.totalMO=_r2(o.bs.reduce(function(a,b){return a+(Number(b.valor)||0)},0));cp.texto='';copiarTexto(buildManutTexto(cp,car))},
+  gera:function(){var o=op[this.i];return Promise.resolve({p:pServ(m,car,o.bs),n:'Servico '+o.t+' - '+(car.nome||'')+' '+(car.placa||'')+' '+dataBR(m.dataFim||m.dataIni||'').slice(0,5).replace('/','-')})}})};
+window.gxEnviarFatura=function(ym,n){var ft=fechamentoDoMes(ym).fornecedores.filter(function(x){return x.nome===n})[0];if(!ft){toast('Nada a enviar');return}
+ abre('Enviar',{i:0,diz:function(){return 'Fatura inteira de '+_nomeMes(ym).split('/')[0].toLowerCase()},copia:function(){copiarFechamento(ym,n)},gera:function(){return Promise.resolve({p:pFat(ft,ym),n:'Fatura '+n+' - '+_nomeMes(ym).replace('/',' ')})}})};
+window._gxEnvTeste=function(){return EV&&{n:EV.nome,pdf:EV.pdf,col:EV.col,l:EV.l,H:EV.H,t:EV.bl&&EV.bl.size,b:EV.bl}};
+})();
+</script>
 
 </body>
 </html>
